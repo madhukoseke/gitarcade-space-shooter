@@ -4,10 +4,11 @@ import { useMemo } from "react";
 import { CONFIG } from "@/game/core/GameConfig";
 import type { ContributionProfile, PeakDay } from "@/game/types/ContributionTypes";
 import type { DifficultyMode } from "@/game/types/GameTypes";
-import { shortDate } from "@/components/game/TagLayer";
+import { shortDate } from "@/lib/dates";
 import { formatScore } from "@/lib/share/resultCard";
 import { loadBest } from "@/lib/progress/personalBest";
 import { ControlsList } from "./ControlsList";
+import { MuteButton } from "./MuteButton";
 
 const MODES: DifficultyMode[] = ["relaxed", "normal", "hard"];
 const MODE_NOTES: Record<DifficultyMode, string> = {
@@ -36,17 +37,23 @@ export function Briefing({
   const best = useMemo(() => loadBest(profile.username, difficulty), [profile.username, difficulty]);
   if (running) {
     return (
-      <div className="safe-pad absolute inset-x-0 bottom-0 z-20 flex justify-center pb-8">
-        <button type="button" className="btn pointer-events-auto" onClick={onSkip}>
+      <div className="safe-pad absolute inset-x-0 bottom-0 z-20 flex justify-center gap-2 pb-8">
+        {/* Launch unmounts the button that had focus; move focus here instead of letting it fall to <body>. */}
+        <button type="button" className="btn pointer-events-auto" onClick={onSkip} autoFocus>
           Skip intro
         </button>
+        <MuteButton />
       </div>
     );
   }
   const { calendar, totalContributions } = profile;
   return (
     <div className="safe-pad absolute inset-x-0 bottom-0 z-20 flex justify-center">
-      <section className="panel pop-in mb-2 w-full max-w-2xl p-5 sm:p-6" aria-labelledby="briefing-title">
+      {/* Scrolls within the viewport on landscape phones; short screens get tighter spacing. */}
+      <section
+        className="panel pop-in mb-2 max-h-[calc(100dvh-2.5rem)] w-full max-w-2xl overflow-y-auto p-5 sm:p-6 short:p-3 short:text-[11px]"
+        aria-labelledby="briefing-title"
+      >
         <div className="flex items-center gap-4">
           {profile.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- remote avatar; no image optimisation config needed
@@ -72,7 +79,7 @@ export function Briefing({
           ) : null}
         </div>
 
-        <p className="mt-4 text-xs leading-relaxed text-muted">
+        <p className="mt-4 text-xs leading-relaxed text-muted short:mt-2">
           Each square above is one day. Active days become enemy ships: brighter squares are tougher classes. The
           calendar is split into <span className="text-text">{sectorCount} sectors</span> of four weeks, then a boss.
           {totalContributions === 0 ? " No activity was found in this range, so every sector is a generated patrol." : ""}
@@ -87,7 +94,7 @@ export function Briefing({
           </p>
         ) : null}
 
-        <fieldset className="mt-4">
+        <fieldset className="mt-4 short:mt-2">
           <legend className="mb-2 text-[10px] tracking-widest text-muted">DIFFICULTY</legend>
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Difficulty">
             {MODES.map((mode) => (
@@ -112,18 +119,18 @@ export function Briefing({
         </fieldset>
 
         {touch ? (
-          <p className="mt-4 text-xs text-muted">
+          <p className="mt-4 text-xs text-muted short:mt-2">
             Left thumb: move. Right side: <span className="text-text">FIRE</span>, <span className="text-text">PLASMA</span>,{" "}
             <span className="text-text">DASH</span> and <span className="text-text">STORM</span>.
             {autoFire ? " Auto-fire is on: the laser fires whenever an enemy is lined up (change it in the pause menu)." : ""}
           </p>
         ) : (
-          <div className="mt-4">
+          <div className="mt-4 short:mt-2">
             <ControlsList />
           </div>
         )}
 
-        <div className="mt-5 flex items-center justify-between gap-3">
+        <div className="mt-5 flex items-center justify-between gap-3 short:mt-3">
           <p className="text-[11px] text-muted">
             3 lives · shield absorbs damage first
             {best ? (
@@ -132,9 +139,12 @@ export function Briefing({
               </span>
             ) : null}
           </p>
-          <button type="button" className="btn btn-primary pointer-events-auto" onClick={onLaunch} autoFocus>
-            Launch
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <MuteButton />
+            <button type="button" className="btn btn-primary pointer-events-auto" onClick={onLaunch} autoFocus>
+              Launch
+            </button>
+          </div>
         </div>
       </section>
     </div>

@@ -7,7 +7,8 @@ import type { GameEvent } from "@/game/types/GameTypes";
 import { audio } from "@/lib/audio/AudioManager";
 import { recordResult } from "@/lib/progress/personalBest";
 import { useGameStore } from "@/stores/gameStore";
-import { shortDate, type TagLayer } from "./TagLayer";
+import { shortDate } from "@/lib/dates";
+import type { TagLayer } from "./TagLayer";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const POWER_UP_NAMES: Record<string, string> = { rapid: "Rapid fire", shield: "Shield recharged", double: "Double laser" };

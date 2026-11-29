@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { normalizeUsername } from "@/lib/github/validation";
+import { normalizeUsername } from "@/lib/github/username";
 
 /** Accepts a GitHub username or profile URL and routes to the generated game. */
 export function UsernameInput() {

@@ -37,7 +37,7 @@ export class AudioManager {
 
   init(): void {
     if (this.ctx) {
-      if (this.ctx.state === "suspended") void this.ctx.resume();
+      this.resume();
       return;
     }
     if (typeof window === "undefined") return;
@@ -73,8 +73,16 @@ export class AudioManager {
     if (this.ctx?.state === "running") void this.ctx.suspend();
   }
 
+  /**
+   * Restarts output after a pause. Besides "suspended", iOS Safari leaves the
+   * context "interrupted" after a phone call or Siri, so anything other than
+   * "running" (or a closed context) is resumed.
+   */
   resume(): void {
-    if (this.ctx?.state === "suspended") void this.ctx.resume();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const state = ctx.state as AudioContextState | "interrupted";
+    if (state !== "running" && state !== "closed") void ctx.resume().catch(() => undefined);
   }
 
   /** Releases the audio context. init() may be called again later. */

@@ -4,6 +4,8 @@ Audit date: 2026-11-28, branch `improvements-deep-dive`. Covers security, produc
 
 **Current state (after the P0 fixes on 2026-11-28):** lint, typecheck, 116 unit tests, production build and 14 Playwright tests pass. `pnpm audit --prod` finds no known vulnerabilities. No secrets are tracked or in git history. The checklist below lists what still stands between this branch and a public launch.
 
+**After the P1 pass (2026-11-28):** lint, typecheck, 130 unit tests, production build and 22 Playwright tests pass. The P1 items left open are owner decisions or Vercel dashboard steps, plus preloading `GameCanvas` on `/play` (needs `GameClient.tsx`).
+
 Priorities:
 
 - **P0, blocker:** do before the site is public.
@@ -59,7 +61,7 @@ Every unseen username costs one GitHub GraphQL call. The token has about 5,000 p
 
 ### Security headers
 
-- [ ] **Add `headers()` in `next.config.ts`.** Ship the CSP as `Content-Security-Policy-Report-Only` first, check the console on `/`, `/demo`, `/play/<you>` and the share flow, then switch it to enforcing.
+- [x] **Add `headers()` in `next.config.ts`.** *Done: all six headers on every path, `poweredByHeader: false`, CSP shipped as `Content-Security-Policy-Report-Only`. No reports on `/`, `/demo`, `/play/<name>` or `/privacy` (`e2e/hardening.spec.ts` fails on any). `upgrade-insecure-requests` is left out until enforcing, since browsers ignore it with a warning in a report-only policy. zod runs `jitless` so its `new Function` probe no longer trips the policy.* Ship the CSP as `Content-Security-Policy-Report-Only` first, check the console on `/`, `/demo`, `/play/<you>` and the share flow, then switch it to enforcing.
 
 ```ts
 const isDev = process.env.NODE_ENV !== "production";
@@ -98,73 +100,75 @@ poweredByHeader: false,
 
 Nonce-based CSP would make every page dynamic and break the static shells from Cache Components, so `'unsafe-inline'` is the practical choice here.
 
-- [ ] **Tighten the avatar check.** It is `endsWith("githubusercontent.com")`; use `host === "avatars.githubusercontent.com"`. Also restrict `avatarUrl` in the client schema (`src/lib/github/validation.ts:77`) to `https:`.
-- [ ] **Validate persisted settings.** Settings loaded from localStorage are cast without checks (`src/stores/settingsStore.ts:44`). Clamp `volume`, and check `difficulty`, `quality` and `autoFire` against their allowed values.
+- [ ] **Switch the CSP to enforcing.** After a few days on production with no reports (also try the share flow and a real avatar), set `ENFORCE_CSP = true` in `next.config.ts`. That also adds `upgrade-insecure-requests`.
+
+- [x] **Tighten the avatar check.** *Done: `isGitHubAvatarUrl` in `src/lib/github/validation.ts` (https and host `avatars.githubusercontent.com` only), used by the server and the client schema; the client drops any other URL instead of failing the profile.* It is `endsWith("githubusercontent.com")`; use `host === "avatars.githubusercontent.com"`. Also restrict `avatarUrl` in the client schema (`src/lib/github/validation.ts:77`) to `https:`.
+- [x] **Validate persisted settings.** *Done: `sanitizeSettings` in `src/stores/settingsStore.ts`, applied through persist's `merge`; bad fields fall back to defaults.* Settings loaded from localStorage are cast without checks (`src/stores/settingsStore.ts:44`). Clamp `volume`, and check `difficulty`, `quality` and `autoFire` against their allowed values.
 - [ ] **Keep the test flag out of production.** Confirm `NEXT_PUBLIC_E2E` is **not** set in Vercel; it exposes the debug handle.
 
 ### SEO and sharing
 
-- [ ] **Root social image.** The landing page has no `og:*` or `twitter:*` tags, and `/opengraph-image` returns 404. Add `src/app/opengraph-image.tsx` (static) and `openGraph` / `twitter: { card: "summary_large_image" }` in the root metadata (`src/app/layout.tsx`). This is the most-shared URL.
-- [ ] **Search engine files:**
+- [x] **Root social image.** *Done: static `src/app/opengraph-image.tsx`, `openGraph` and `twitter` in the root metadata. Pages that set their own tags use `pageMetadata()` in `src/lib/site.ts`, because Next merges metadata shallowly.* The landing page has no `og:*` or `twitter:*` tags, and `/opengraph-image` returns 404. Add `src/app/opengraph-image.tsx` (static) and `openGraph` / `twitter: { card: "summary_large_image" }` in the root metadata (`src/app/layout.tsx`). This is the most-shared URL.
+- [x] **Search engine files:** *Done; `/privacy` is listed too.*
   - `src/app/robots.ts`: allow `/` and `/demo`, disallow `/api/`.
   - `src/app/sitemap.ts`: list `/` and `/demo`.
   - `src/app/manifest.ts`: add a web app manifest.
-- [ ] **Icons.** Replace the default create-next-app `favicon.ico`, and add `src/app/icon.svg` (or `.png`) and `apple-icon.png`.
-- [ ] **Canonical URLs.** Set `alternates: { canonical: "/" }` in the root metadata and per route.
-- [ ] **Real 404 for invalid names.** `/play/a--b` returns 200 with "Unknown pilot". Call `notFound()` for invalid names so crawlers don't index soft 404s.
+- [x] **Icons.** *Done: new `favicon.ico`, `icon.svg`, `apple-icon.png`, and 192/512 PNGs in `public/` for the manifest.* Replace the default create-next-app `favicon.ico`, and add `src/app/icon.svg` (or `.png`) and `apple-icon.png`.
+- [x] **Canonical URLs.** *Done per route (`/`, `/demo`, `/play/<name>`, `/privacy`). Not set in the root layout: every route would inherit `/` as its canonical.* Set `alternates: { canonical: "/" }` in the root metadata and per route.
+- [x] **Real 404 for invalid names.** *Done: `notFound()` plus `src/app/play/[username]/not-found.tsx` ("Unknown pilot"). The page is a partial prerender, so the response has usually started streaming and keeps status 200; Next adds `<meta name="robots" content="noindex">` either way, which is what keeps it out of search results.* `/play/a--b` returns 200 with "Unknown pilot". Call `notFound()` for invalid names so crawlers don't index soft 404s.
 
 ### Branding and legal
 
-- [ ] **Don't use "GitHub" in the product name.** The landing heading reads "GitHub Space Shooter" (`src/components/landing/Hero.tsx:26-27`). GitHub's trademark policy doesn't allow "GitHub" in a product name. Use "GitArcade: Space Shooter" and use GitHub only descriptively ("built from your GitHub contribution graph"). The "not affiliated" footer is good; keep it.
+- [x] **Don't use "GitHub" in the product name.** *Done: the heading reads "GitArcade: Space Shooter", with "Built from your GitHub contribution graph." under it.* The landing heading reads "GitHub Space Shooter" (`src/components/landing/Hero.tsx:26-27`). GitHub's trademark policy doesn't allow "GitHub" in a product name. Use "GitArcade: Space Shooter" and use GitHub only descriptively ("built from your GitHub contribution graph"). The "not affiliated" footer is good; keep it.
 - [ ] **Decide on the name "GitArcade".** "Git" is a trademark of the Software Freedom Conservancy, whose policy limits "Git" in product names. Run a quick trademark and domain search and decide: keep it, ask the Conservancy, or rename before buying a domain. Renaming is much cheaper now than after launch.
-- [ ] **Privacy note.** Add a short `/privacy` page or footer note. It should say:
+- [x] **Privacy note.** *Done: `src/app/privacy/page.tsx`, linked from the landing footer.* Add a short `/privacy` page or footer note. It should say:
   - No accounts, no cookies, no analytics (update if analytics are added).
   - Settings and personal bests are stored only in this browser's localStorage.
   - Only public GitHub profile data is fetched, server-side, and cached for up to 1 hour.
   - The host (Vercel) keeps standard request logs, which include IP addresses.
-- [ ] **Fix THIRD_PARTY_NOTICES.md.** Remove Drei (line 38; no longer a dependency). Add the Orbitron and Geist Mono fonts (SIL OFL 1.1) and postprocessing (MIT).
+- [x] **Fix THIRD_PARTY_NOTICES.md.** *Done.* Remove Drei (line 38; no longer a dependency). Add the Orbitron and Geist Mono fonts (SIL OFL 1.1) and postprocessing (MIT).
 - [ ] **LICENSE holder.** Optionally replace "GitArcade contributors" with your legal name.
 
 ### Accessibility and mobile
 
-- [ ] **Focus in dialogs.** The pause and result dialogs don't trap focus: Tab escapes to the HUD behind them (`src/components/ui/PauseMenu.tsx:81`, `src/components/ui/ResultScreen.tsx:171`). Use native `<dialog>` with `showModal()`, or set `inert` on everything else.
-- [ ] **Escape in settings.** Escape doesn't resume while a select or checkbox in the pause menu has focus (`src/game/core/InputManager.ts:104-109`). Let Escape through for those elements.
-- [ ] **Focus "Skip intro"** after Launch (`src/components/ui/Briefing.tsx:40`). Today focus falls to `<body>`.
-- [ ] **Briefing in landscape phones.** At 640×360 the briefing is cut off at the top and can't be scrolled. Add `max-h-[calc(100dvh-1rem)] overflow-y-auto` and a compact layout for heights under 480 px.
-- [ ] **Touch targets of at least 44 px:**
+- [x] **Focus in dialogs.** *Done: `useInertBackground` (`src/components/ui/useInertBackground.ts`) sets `inert` on everything outside the pause and result overlays, and Tab / Shift+Tab wrap inside them.* The pause and result dialogs don't trap focus: Tab escapes to the HUD behind them (`src/components/ui/PauseMenu.tsx:81`, `src/components/ui/ResultScreen.tsx:171`). Use native `<dialog>` with `showModal()`, or set `inert` on everything else.
+- [x] **Escape in settings.** *Done: Escape is ignored only in text fields now; P still is in any form control.* Escape doesn't resume while a select or checkbox in the pause menu has focus (`src/game/core/InputManager.ts:104-109`). Let Escape through for those elements.
+- [x] **Focus "Skip intro"** *(done)* after Launch (`src/components/ui/Briefing.tsx:40`). Today focus falls to `<body>`.
+- [x] **Briefing in landscape phones.** *Done: scrolls within the viewport; a `short:` variant (`max-height: 480px`, in `globals.css`) tightens spacing. Checked at 640×360.* At 640×360 the briefing is cut off at the top and can't be scrolled. Add `max-h-[calc(100dvh-1rem)] overflow-y-auto` and a compact layout for heights under 480 px.
+- [x] **Touch targets of at least 44 px:** *Done: pause button and menu rows 44 px, checkboxes 24 px inside 44 px label rows, slider 44 px tall with a 24 px thumb (`.range`).*
   - the touch Pause button is 35×36 (`src/components/ui/GameHUD.tsx:135`);
   - pause-menu rows are 32 px;
   - checkboxes are 20 px;
   - the volume slider thumb is 16 px.
-- [ ] **Sound controls.** Add a mute button (and an M key) to the HUD and briefing; today mute is only in the pause menu.
-- [ ] **iOS audio after a call.** After a call or Siri, iOS leaves audio "interrupted" and the game stays silent. Resume whenever the state isn't `"running"` (`src/lib/audio/AudioManager.ts:76-78`).
-- [ ] **Share-card download.** Delay `URL.revokeObjectURL` by about 1 s (`src/components/ui/ResultScreen.tsx:46-48`); Safari and Firefox can cancel the download.
+- [x] **Sound controls.** *Done: `src/components/ui/MuteButton.tsx` in the HUD and briefing; M toggles while one is shown.* Add a mute button (and an M key) to the HUD and briefing; today mute is only in the pause menu.
+- [x] **iOS audio after a call.** *Done; not yet checked on a real iPhone.* After a call or Siri, iOS leaves audio "interrupted" and the game stays silent. Resume whenever the state isn't `"running"` (`src/lib/audio/AudioManager.ts:76-78`).
+- [x] **Share-card download.** *Done.* Delay `URL.revokeObjectURL` by about 1 s (`src/components/ui/ResultScreen.tsx:46-48`); Safari and Firefox can cancel the download.
 
 ### Performance
 
-- [ ] **Graphics context lost.** Mobile Safari can drop the WebGL context when the app is backgrounded. Listen for `webglcontextlost`/`webglcontextrestored` in `GameCanvas` `onCreated`: pause and show "Graphics reset, tap to continue", and remount the canvas on restore.
-- [ ] **Stop rendering when nothing moves.**
+- [x] **Graphics context lost.** *Done in `GameCanvas`: on loss the game pauses and a "Graphics reset" panel offers "Tap to continue"; on restore (or the tap) the canvas remounts. Not yet checked on a real iPhone.* Mobile Safari can drop the WebGL context when the app is backgrounded. Listen for `webglcontextlost`/`webglcontextrestored` in `GameCanvas` `onCreated`: pause and show "Graphics reset, tap to continue", and remount the canvas on restore.
+- [x] **Stop rendering when nothing moves.** *Done: the preview renders `"never"` off-screen and `"demand"` (one still frame) under reduced motion (checked: 0 draw calls while scrolled away); the game uses `"demand"` while paused or on the result screen.*
   - Landing preview: render only while visible; keep the observer attached and set `frameloop` to `"never"` when off-screen or under reduced motion (`src/components/landing/GamePreview.tsx:46,67`).
   - Game: use `frameloop="demand"` while paused or on the result screen.
-- [ ] **Automatic quality step-down.** "Auto" picks quality once from device hints, so an integrated-GPU laptop gets bloom at 2× pixel ratio. Watch frame time: if it stays above about 20 ms for 2 s, lower the pixel ratio to 1, then turn bloom off. Remember the result.
-- [ ] **Antialias with bloom.** Antialias is on with bloom, but `EffectComposer multisampling={0}` throws the MSAA away (`src/components/game/GameScene.tsx:68`, `src/components/game/GameCanvas.tsx:41`). Set `antialias: false` when bloom is on, or give the composer `multisampling={4}`. Also use `powerPreference: "default"` for the landing preview.
-- [ ] **Smaller first load on /play.** It loads 343 KB gzipped up front; the landing page loads 226 KB.
-  - `src/components/game/TagLayer.ts:2` imports three's `Vector3`, which pulls the three core into the first load. Move `shortDate` into a plain util and keep `three` out of the HUD path.
-  - Start `import("./GameCanvas")` on mount so it downloads during the GitHub fetch.
-  - On the landing page, create the engine inside the lazily loaded preview module, and replace zod in `UsernameInput` with the plain regex.
+- [x] **Automatic quality step-down.** *Done: `src/components/game/perfTier.ts`, only for the "Auto" setting; the tier is stored in localStorage (`gitarcade-perf-tier`).* "Auto" picks quality once from device hints, so an integrated-GPU laptop gets bloom at 2× pixel ratio. Watch frame time: if it stays above about 20 ms for 2 s, lower the pixel ratio to 1, then turn bloom off. Remember the result.
+- [x] **Antialias with bloom.** *Done: `antialias` is off when bloom is on (the composer keeps `multisampling={0}`); the landing preview uses `powerPreference: "default"`. If high quality looks jagged on 1× screens, try `multisampling={4}`.* Antialias is on with bloom, but `EffectComposer multisampling={0}` throws the MSAA away (`src/components/game/GameScene.tsx:68`, `src/components/game/GameCanvas.tsx:41`). Set `antialias: false` when bloom is on, or give the composer `multisampling={4}`. Also use `powerPreference: "default"` for the landing preview.
+- [ ] **Smaller first load on /play.** It loads 343 KB gzipped up front; the landing page loads 226 KB. *Now 220 KB on `/play` (no three.js before the canvas) and about 148 KB on `/`, measured as gzipped JS on `next start`. Open: preloading `GameCanvas` on mount.*
+  - *Done.* `src/components/game/TagLayer.ts:2` imports three's `Vector3`, which pulls the three core into the first load. Move `shortDate` into a plain util and keep `three` out of the HUD path.
+  - **Open.** Start `import("./GameCanvas")` on mount so it downloads during the GitHub fetch. Needs a change in `GameClient.tsx`, left for after the leaderboard work there.
+  - *Done (`src/components/landing/PreviewCanvas.tsx`, `src/lib/github/username.ts`).* On the landing page, create the engine inside the lazily loaded preview module, and replace zod in `UsernameInput` with the plain regex.
 
 ### Deployment (Vercel)
 
 - [ ] **Create the GitHub token.** Use a fine-grained token with no extra permissions (public data only), ideally from a separate bot account so its quota is separate from yours. Note its expiry date in your calendar.
 - [ ] **Create the Vercel project** from `madhukoseke/gitarcade-space-shooter`. Framework: Next.js. Install command: `pnpm install --frozen-lockfile`.
-- [ ] **Pin Node.** Add `"engines": { "node": "22.x" }` and a `.nvmrc` containing `22`, and bump `@types/node` to `^22` to match CI.
+- [x] **Pin Node.** *Done.* Add `"engines": { "node": "22.x" }` and a `.nvmrc` containing `22`, and bump `@types/node` to `^22` to match CI.
 - [ ] **Set environment variables:**
   - `GITHUB_TOKEN` in Production, and in Preview only if previews need live data. Never prefix it with `NEXT_PUBLIC_`.
   - `NEXT_PUBLIC_SITE_URL` set to the final `https://` domain.
 - [ ] **Domain.** Add it in Vercel, set DNS and check HTTPS. Add HSTS `preload` only once the domain is final.
 - [ ] **Firewall rules.** Add the rate limits from P0 in Vercel Firewall.
 - [ ] **Branch protection on `main`:** require the CI check and no force-push. Only the Vercel production deploy runs from `main`.
-- [ ] **Alert when the token is missing or revoked.** Add `src/instrumentation.ts` that logs an error at startup when `VERCEL_ENV === "production"` and `GITHUB_TOKEN` is unset. Watch for `[github] NO_TOKEN` in logs; a revoked token maps to that code too.
+- [x] **Alert when the token is missing or revoked.** *Done: `src/instrumentation.ts` logs `[github] NO_TOKEN: …` at startup.* Add `src/instrumentation.ts` that logs an error at startup when `VERCEL_ENV === "production"` and `GITHUB_TOKEN` is unset. Watch for `[github] NO_TOKEN` in logs; a revoked token maps to that code too.
 
 ### Observability
 

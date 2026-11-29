@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Orbitron } from "next/font/google";
+import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const display = Orbitron({
@@ -13,24 +14,14 @@ const mono = Geist_Mono({
   subsets: ["latin"],
 });
 
-/** Absolute base for social image URLs: an explicit site URL, else Vercel's production domain. */
-function siteUrl(): URL | undefined {
-  const explicit = process.env.NEXT_PUBLIC_SITE_URL;
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  try {
-    if (explicit) return new URL(explicit);
-    if (vercel) return new URL(`https://${vercel}`);
-  } catch {
-    return undefined;
-  }
-  return undefined;
-}
-
 export const metadata: Metadata = {
   metadataBase: siteUrl(),
-  title: "GitArcade: Space Shooter",
-  description:
-    "Your contributions. Your battlefield. Turn a GitHub contribution calendar into a playable 3D arcade shooter.",
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  // Each page sets its own canonical URL; a canonical here would be inherited by every route.
+  openGraph: { type: "website", siteName: SITE_NAME, title: SITE_NAME, description: SITE_DESCRIPTION },
+  twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION },
 };
 
 export const viewport: Viewport = {

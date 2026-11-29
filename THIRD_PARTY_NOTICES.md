@@ -35,6 +35,20 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-Runtime dependencies (Next.js, React, Three.js, React Three Fiber, Drei,
-postprocessing, Zustand, Zod) are used unmodified under their own licences;
-see each package in `node_modules`.
+## Runtime dependencies
+
+These are used unmodified under their own licences; see each package in
+`node_modules` for the full text.
+
+- Next.js, React, React DOM: MIT
+- Three.js, React Three Fiber, @react-three/postprocessing, postprocessing: MIT
+- Zustand, Zod: MIT
+
+## Fonts
+
+Self-hosted through `next/font` and served with the site:
+
+- Orbitron, by Matt McInerney: SIL Open Font License 1.1
+- Geist Mono, by Vercel: SIL Open Font License 1.1
+
+The licence text is at <https://openfontlicense.org>.

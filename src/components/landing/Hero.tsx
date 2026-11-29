@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { GamePreview } from "./GamePreview";
 import { HowToPlay } from "./HowToPlay";
 import { UsernameInput } from "./UsernameInput";
@@ -24,9 +25,10 @@ export function Hero() {
       <main className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center gap-8 px-6 pb-10 text-center">
         <div>
           <h1 className="display text-3xl font-black leading-tight text-text sm:text-5xl">
-            GitHub <span className="text-neon">Space Shooter</span>
+            GitArcade: <span className="text-neon">Space Shooter</span>
           </h1>
           <p className="display mt-4 text-xs font-bold text-cyan sm:text-sm">Your contributions. Your battlefield.</p>
+          <p className="mt-3 text-xs text-muted">Built from your GitHub contribution graph.</p>
         </div>
 
         <UsernameInput />
@@ -40,7 +42,10 @@ export function Hero() {
         <a className="underline underline-offset-2 hover:text-text" href="https://github.com/czl9707/gh-space-shooter" rel="noreferrer noopener" target="_blank">
           czl9707/gh-space-shooter
         </a>{" "}
-        (MIT).
+        (MIT).{" "}
+        <Link className="underline underline-offset-2 hover:text-text" href="/privacy">
+          Privacy
+        </Link>
       </footer>
     </div>
   );

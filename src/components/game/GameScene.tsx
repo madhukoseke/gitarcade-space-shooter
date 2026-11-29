@@ -43,9 +43,9 @@ function Simulation() {
   return null;
 }
 
-export function GameScene({ weeks }: { weeks?: ContributionWeek[] }) {
-  const { quality, reducedEffects, tags, debug } = useGame();
-  const bloom = quality === "high" && !reducedEffects;
+/** `bloom` is decided by GameCanvas: high quality, effects on, and not stepped down for speed. */
+export function GameScene({ weeks, bloom }: { weeks?: ContributionWeek[]; bloom: boolean }) {
+  const { tags, debug } = useGame();
   return (
     <>
       {debug ? <PerfProbe /> : null}

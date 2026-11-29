@@ -27,6 +27,8 @@ export interface PadLike {
   buttons: readonly { pressed: boolean; value?: number }[];
 }
 
+const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "password", "tel", "number"]);
+
 const BUTTON_KEYS: Record<string, VirtualButton> = {
   Space: "fire",
   KeyQ: "plasma",
@@ -150,9 +152,22 @@ export class InputManager {
     if (changed) this.refresh();
   }
 
+  /** Fields where Escape belongs to the text being edited. */
+  private isTextEntry(event: KeyboardEvent): boolean {
+    const el = event.target as HTMLElement | null;
+    if (!el) return false;
+    if (el.tagName === "TEXTAREA" || el.isContentEditable) return true;
+    return el.tagName === "INPUT" && TEXT_INPUT_TYPES.has((el as HTMLInputElement).type);
+  }
+
   private handleKeyDown = (event: KeyboardEvent): void => {
+    // Escape resumes from the pause menu even while a select, checkbox or slider there has focus.
+    if (event.code === "Escape") {
+      if (!event.repeat && !this.isTextEntry(event)) this.onPause?.();
+      return;
+    }
     if (this.isTyping(event)) return;
-    if (event.code === "Escape" || event.code === "KeyP") {
+    if (event.code === "KeyP") {
       if (!event.repeat) this.onPause?.();
       return;
     }
