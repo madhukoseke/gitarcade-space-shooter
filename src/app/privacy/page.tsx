@@ -5,7 +5,7 @@ import { pageMetadata } from "@/lib/site";
 export const metadata: Metadata = pageMetadata({
   path: "/privacy",
   title: "Privacy · GitArcade: Space Shooter",
-  description: "What GitArcade stores and fetches: no accounts, no cookies, no analytics.",
+  description: "What GitArcade stores and fetches: no accounts, no cookies, no analytics; leaderboard entries only when you submit one.",
 });
 
 /** Plain-language privacy note. Update it whenever analytics, accounts or new data sources are added. */
@@ -36,8 +36,8 @@ export default function PrivacyPage() {
           What stays in your browser
         </h2>
         <p>
-          Your settings (sound, effects, graphics, difficulty) and your personal best scores are saved in this
-          browser&apos;s local storage. They never leave your device. Clearing site data removes them.
+          Your settings (sound, effects, graphics, difficulty), your personal best scores and the last leaderboard
+          callsign you used are saved in this browser&apos;s local storage. They never leave your device. Clearing site data removes them.
         </p>
       </section>
 
@@ -49,6 +49,21 @@ export default function PrivacyPage() {
           When you enter a username, our server fetches that profile&apos;s public contribution calendar, name and avatar
           from GitHub&apos;s public API. Only public profile data is used. The response is cached on the server and the
           CDN for up to one hour, so repeat visits don&apos;t call GitHub again. Nothing is stored after that.
+        </p>
+      </section>
+
+      <section aria-labelledby="privacy-leaderboard">
+        <h2 id="privacy-leaderboard" className="display mb-2 text-sm font-bold text-neon">
+          Leaderboard
+        </h2>
+        <p>
+          Submitting a score is optional. When you do, your browser sends the run&apos;s recorded controls and the
+          battlefield&apos;s calendar so the server can replay the run and check it. The recording is used for that
+          check and then discarded. What is stored, and shown publicly on that battlefield&apos;s board, is the
+          callsign you chose, the score, and the run&apos;s stats (rating, sector reached, enemies destroyed, survival
+          time) with the date. Pick a callsign that doesn&apos;t identify you if you&apos;d rather stay anonymous.
+          Your IP address is used briefly, in server memory, to limit how often scores can be submitted; it is not
+          stored with your entry.
         </p>
       </section>
 

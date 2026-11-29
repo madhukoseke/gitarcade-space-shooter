@@ -1,4 +1,5 @@
 import { GameEngine } from "@/game/core/GameEngine";
+import { ReplayRecorder } from "@/game/replay";
 import { generateWorld } from "@/game/generation/SectorGenerator";
 import type { ContributionLevel, ContributionWeek } from "@/game/types/ContributionTypes";
 import { createInput, type Arena, type InputState } from "@/game/types/GameTypes";
@@ -89,4 +90,25 @@ export function botInput(engine: GameEngine, input: InputState): InputState {
   input.dash = dash;
   input.special = p.energy >= 100 && found;
   return input;
+}
+
+/**
+ * Plays a run the way the browser does: variable frame times through
+ * `engine.update`, a bot pilot, and a reduced-effects toggle mid-run (which
+ * changes hit-stop and therefore the simulation).
+ */
+export function playRun(engine: GameEngine, maxFrames: number): ReplayRecorder {
+  const recorder = new ReplayRecorder();
+  engine.recorder = recorder;
+  const input = createInput();
+  const frameTimes = [1 / 60, 1 / 50, 1 / 144, 1 / 30, 0.004];
+  for (let f = 0; f < maxFrames && engine.status === "running"; f++) {
+    if (f === 400) engine.setHitStopEnabled(false);
+    if (f === 900) engine.setHitStopEnabled(true);
+    botInput(engine, input);
+    // Analog wobble so quantization is actually exercised.
+    input.moveX *= 0.9 + 0.1 * Math.sin(f * 0.37);
+    engine.update(frameTimes[f % frameTimes.length], input);
+  }
+  return recorder;
 }

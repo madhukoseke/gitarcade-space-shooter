@@ -18,9 +18,9 @@ Priorities:
 
 ### Code and release state
 
-- [ ] **Commit the work.** About 50 changed files on `improvements-deep-dive` are uncommitted.
-- [ ] **Sync with `origin/main`.** It has one commit that is not here (`4f9884c`, a README change). Rebase onto it and expect a small README conflict.
-- [ ] **Open a PR, let CI pass, merge to `main`.** Deploy only from `main`.
+- [x] **Commit the work.** *Done: merged in PRs #1-#3.*
+- [x] **Sync with `origin/main`.** *Done.*
+- [x] **Open a PR, let CI pass, merge to `main`.** Deploy only from `main`.
 
 ### Crashes
 
@@ -43,7 +43,7 @@ Every unseen username costs one GitHub GraphQL call. The token has about 5,000 p
 - [x] **Cache the social image.** *Fixed: real calendars are cached 1 day at the CDN (7 days stale-while-revalidate); placeholders after a GitHub failure 5 minutes.* `/play/<name>/opengraph-image` is dynamic, sends `max-age=0`, has no rate limit, and calls GitHub directly. Every crawler or link-unfurl hit runs a function, renders an image and may spend quota.
   - Fix: pass `headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" }` to `ImageResponse`, or cache the data fetch with `"use cache"` + `cacheLife("hours")`. Read `node_modules/next/dist/docs/` for both first; this Next version differs from older ones.
   - Also make sure a placeholder image shown during a GitHub outage is cached briefly (minutes), not for a day.
-- [ ] **Add rate limits at the edge.** *(Your step: Vercel dashboard → Firewall.)* The in-memory limiter (`src/lib/github/rateLimit.ts`) is per server instance, so on Vercel it is best-effort. Add Vercel Firewall rate-limit rules for `/api/github/*` and `/play/*/opengraph-image`, for example 30 requests per minute per IP.
+- [ ] **Add rate limits at the edge.** *(Your step: Vercel dashboard → Firewall.)* The in-memory limiter (`src/lib/github/rateLimit.ts`) is per server instance, so on Vercel it is best-effort. Add Vercel Firewall rate-limit rules for `/api/github/*` and `/play/*/opengraph-image`, for example 30 requests per minute per IP, and a tighter one for `POST /api/leaderboard` (each submission re-runs the game, up to ~0.3 s of CPU), for example 6 per minute per IP.
 - [x] **Cache "user not found" briefly** *(fixed: in memory and at the CDN, 5 minutes)* (about 5 minutes) in `src/lib/github/contributions.ts`, so bots probing random names don't spend a call each time.
 
 ### Photosensitivity (WCAG 2.3.1, three flashes)
@@ -164,6 +164,8 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 - [x] **Pin Node.** *Done.* Add `"engines": { "node": "22.x" }` and a `.nvmrc` containing `22`, and bump `@types/node` to `^22` to match CI.
 - [ ] **Set environment variables:**
   - `GITHUB_TOKEN` in Production, and in Preview only if previews need live data. Never prefix it with `NEXT_PUBLIC_`.
+  - `LEADERBOARD_SECRET`: a long random string (`openssl rand -base64 32`), different per environment. Rotating it invalidates calendars served in the last 48 hours for ranking, nothing else.
+  - Leaderboard storage: add an Upstash Redis database (Vercel → Storage, or Marketplace). It sets `KV_REST_API_URL` / `KV_REST_API_TOKEN`; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` work too. Use a separate database for Preview so test runs don't land on the production boards. Watch for `[leaderboard] NOT_CONFIGURED` in the startup logs.
   - `NEXT_PUBLIC_SITE_URL` set to the final `https://` domain.
 - [ ] **Domain.** Add it in Vercel, set DNS and check HTTPS. Add HSTS `preload` only once the domain is final.
 - [ ] **Firewall rules.** Add the rate limits from P0 in Vercel Firewall.
@@ -189,7 +191,8 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 - [ ] `/` loads. The preview runs, and you can enter a username.
 - [ ] `/play/<your-username>` loads real data (no "SIMULATED" badge) and the game plays to the result screen.
 - [ ] `/play/<your-username>?debug=1` on a real laptop and a real phone: write down FPS and p95 frame time. There should be no hitch at the boss entrance or the first hit.
-- [ ] `/demo` works with no network calls to `/api`.
+- [ ] `/demo` loads with no network calls to `/api/github`.
+- [ ] Finish a `/demo` run and a `/play/<you>` run and submit both: each shows "Verified" and a rank, and the board survives a redeploy (it's in Redis, not memory).
 - [ ] Unknown user, an invalid name like `a--b`, and `/play/%E0` all show friendly pages with no 500s.
 - [ ] Response headers: `curl -I https://<domain>/` shows CSP, `X-Frame-Options` and HSTS.
 - [ ] `curl -I "https://<domain>/api/github/contributions?username=<you>"` shows `s-maxage=3600`, and the second call is a CDN hit (`x-vercel-cache: HIT`).

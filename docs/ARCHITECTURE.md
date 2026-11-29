@@ -26,6 +26,7 @@ GitHub GraphQL ─► /api/github/contributions ─► ContributionProfile
 | `src/game/core` | `GameEngine`, config, collisions, phase table, input | types, systems |
 | `src/game/systems` | One file per concern: movement, shooting, enemy AI, spawning, damage, scoring, boss, autopilot | engine, config |
 | `src/lib/github` | Validation, GraphQL client, cache, rate limit, demo data | generation types |
+| `src/lib/leaderboard` | Calendar signing, run verification, board stores (memory, Upstash), browser client | replay, github |
 | `src/stores` | UI state and persisted preferences | types |
 | `src/components/game` | R3F scene, one component per visual system | engine (read), stores |
 | `src/components/ui`, `landing` | HTML overlays and the landing page | stores, lib |
@@ -45,10 +46,24 @@ GitHub GraphQL ─► /api/github/contributions ─► ContributionProfile
 Leaderboard scores are verified by re-running the game on the server, so the source being public doesn't let anyone post a fake score.
 
 - `GameEngine.update` quantizes input once per frame (axes to 1/127 steps), then runs each fixed step through `tick()`. Live play and replays see exactly the same input.
-- `replay/ReplayRecorder` stores 3 bytes per step: X axis, Y axis, and a mask of the four buttons plus the hit-stop flag. Reduced effects can toggle hit-stop mid-run, and it changes the simulation. Every 600 steps it also stores an FNV hash of the gameplay state. The frames are run-length encoded and base64url'd: a few KB per run.
+- `replay/ReplayRecorder` stores 3 bytes per step: X axis, Y axis, and a mask of the four buttons plus the hit-stop flag. Reduced effects can toggle hit-stop mid-run, and it changes the simulation. Every 600 steps it also stores an FNV hash of the gameplay state. The frames are run-length encoded and base64url'd.
 - `replay/simulateReplay` builds the same world from the battlefield's calendar on a fresh engine (no particles), feeds the frames back, and returns the server's `GameResult`. Its verdict is `finished`, `incomplete` or `ended_early`. It also reports the first checkpoint that differs from the client's. The client's hashes are diagnostics only; the ranked score always comes from the server's simulation.
 - **Bump `ENGINE_VERSION` in `core/GameConfig.ts` whenever a change could alter the simulation**: config values, systems, input handling. Replays from other versions are rejected rather than mis-scored.
+- The encoded input is capped at the worst case of 20 minutes where every step differs (about 375 KB). Keyboard runs compress to a few KB; analog sticks and touch joysticks change almost every step and get close to 4 bytes per step.
 - Tests: `src/tests/replay.test.ts` (record → replay, tampering, codec limits, speed) and `e2e/replay.spec.ts` (a real browser run re-simulated in Node; `E2E_ALL_BROWSERS=1` adds WebKit and Firefox).
+
+## Leaderboard
+
+Boards are per battlefield and difficulty: `/play/<user>` on Normal is one board, the demo on Hard another. Each callsign keeps its best score; a board holds the top 100.
+
+1. **Pinning the calendar.** `/api/github/contributions` signs what it serves: `attestation = HMAC(LEADERBOARD_SECRET, username, sha256(calendar), issued-at)` (`lib/leaderboard/attestation.ts`). The calendar moves every day and is cached for up to an hour, so the server can't simply refetch it when a run is submitted. Instead the client sends the calendar back with the signature, and the server re-runs the replay on exactly the battlefield that was played, with no second GitHub call. Signatures last 48 hours. The demo calendar is fixed, so demo runs need none.
+2. **Submitting.** When a run ends, `useEngineEvents` packs the recording into `gameStore.replay` (null when it passed the 20-minute limit). The result screen's `LeaderboardPanel` loads the board and posts `{ username, weeks, attestation, callsign, replay }` (or `{ username, demo: true, … }`) to `POST /api/leaderboard`.
+3. **Verifying** (`lib/leaderboard/submit.ts`). The body is size-capped and validated, the signature is checked, then `simulateReplay` re-runs the game. Only the `finished` verdict is ranked; `incomplete` and `ended_early` are refused. The entry is built from the server's `GameResult`; the client never sends a score.
+4. **Storing** (`lib/leaderboard/store.ts`, `upstash.ts`). A sorted set (callsign → best score) and a hash (callsign → entry) per board, updated by one Lua script per submit. Board keys include `ENGINE_VERSION` and `GENERATOR_VERSION`, so a version bump starts fresh boards instead of mixing runs of different games.
+
+Configuration (`lib/leaderboard/config.ts`): `LEADERBOARD_SECRET` and `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (or Vercel's `KV_REST_API_*`). On Vercel both are required and the leaderboard answers 503 without them. Elsewhere (local dev, tests) a per-process secret and an in-memory store are used.
+
+Limits: a submission costs up to ~0.3 s of CPU, so the route allows 6 per minute per client per instance; put an edge rate limit in front of it too. Replays prove a run was played by the rules, not that a person played it: a bot that plays well can still rank.
 
 ## Rendering
 

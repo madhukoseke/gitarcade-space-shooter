@@ -39,6 +39,6 @@ In dev builds, and in production builds made with `NEXT_PUBLIC_E2E=1`, the game 
 
 ## Deployment
 
-Vercel: import the repository, set `GITHUB_TOKEN` for Production and Preview, deploy. No other configuration is needed; the API route runs on the default Node.js runtime.
+Vercel: import the repository, set `GITHUB_TOKEN` for Production and Preview, and for the leaderboard set `LEADERBOARD_SECRET` and connect an Upstash Redis database (Vercel's Redis integration sets `KV_REST_API_URL` / `KV_REST_API_TOKEN`; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` work too). Without those two the game works and the leaderboard is off. The API routes run on the default Node.js runtime.
 
-Other hosts: `pnpm build && pnpm start` behind HTTPS. Forward the client address in `X-Forwarded-For` so the rate limiter can tell clients apart. Do not set `NEXT_PUBLIC_E2E` in production.
+Other hosts: `pnpm build && pnpm start` behind HTTPS. Set `LEADERBOARD_SECRET` and the Upstash variables there too: without them the leaderboard falls back to a per-process secret and an in-memory board that a restart wipes. Forward the client address in `X-Forwarded-For` so the rate limiter can tell clients apart. Do not set `NEXT_PUBLIC_E2E` in production.

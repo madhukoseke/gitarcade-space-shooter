@@ -5,12 +5,17 @@ import { MASK_LIMIT } from "./quantize";
 export const REPLAY_VERSION = 1;
 /** 20 minutes of fixed steps. Longer runs are not accepted for ranking. */
 export const MAX_REPLAY_STEPS = 20 * 60 * 60;
-/** Upper bound on the encoded input string (base64url characters). */
-export const MAX_REPLAY_DATA_CHARS = 64 * 1024;
 /** A state hash is recorded after every this-many steps. */
 export const CHECKPOINT_INTERVAL = 600;
 /** Bytes per step in the unpacked frame buffer: moveX, moveY, button mask. */
 export const FRAME_BYTES = 3;
+/**
+ * Upper bound on the encoded input string (base64url characters): the worst
+ * case of MAX_REPLAY_STEPS, where every step is its own run (one varint byte
+ * plus a frame). Analog sticks and touch joysticks change nearly every step,
+ * so a real run can get close to this; keyboard runs are far smaller.
+ */
+export const MAX_REPLAY_DATA_CHARS = Math.ceil((MAX_REPLAY_STEPS * (1 + FRAME_BYTES) * 4) / 3);
 
 const MODES: readonly DifficultyMode[] = ["relaxed", "normal", "hard"];
 

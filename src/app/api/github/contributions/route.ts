@@ -2,8 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { GitHubError } from "@/lib/github/client";
 import { getContributions } from "@/lib/github/contributions";
 import { API_ERRORS, type ApiErrorCode } from "@/lib/github/errors";
-import { createRateLimiter } from "@/lib/github/rateLimit";
+import { clientKey, createRateLimiter } from "@/lib/github/rateLimit";
 import { normalizeUsername } from "@/lib/github/validation";
+import { signCalendar } from "@/lib/leaderboard/attestation";
+import { leaderboardSecret } from "@/lib/leaderboard/config";
 
 const limiter = createRateLimiter(30, 60_000);
 
@@ -19,14 +21,9 @@ function errorResponse(code: ApiErrorCode, headers?: Record<string, string>) {
   );
 }
 
-function clientKey(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
-}
-
 /** GET /api/github/contributions?username=<username or profile URL> */
 export async function GET(request: NextRequest) {
-  const limit = limiter.check(clientKey(request));
+  const limit = limiter.check(clientKey(request.headers));
   if (!limit.allowed) {
     return errorResponse("TOO_MANY_REQUESTS", { "Retry-After": String(limit.retryAfterSeconds) });
   }
@@ -42,7 +39,10 @@ export async function GET(request: NextRequest) {
   try {
     // The token is read on the server only and is never sent to the client.
     const profile = await getContributions(normalized.username, { token: process.env.GITHUB_TOKEN });
-    return NextResponse.json(profile, {
+    // Signed so a leaderboard submission can prove which calendar it was played on.
+    const secret = leaderboardSecret();
+    const body = secret ? { ...profile, attestation: signCalendar(profile.username, profile.calendar.weeks, secret) } : profile;
+    return NextResponse.json(body, {
       headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=600" },
     });
   } catch (error) {

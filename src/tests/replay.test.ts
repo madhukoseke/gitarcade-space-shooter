@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ENGINE_VERSION } from "@/game/core/GameConfig";
 import { datan2, dcos, dhypot, dsin } from "@/game/core/dmath";
-import type { GameEngine } from "@/game/core/GameEngine";
 import {
   decodeFrames,
   encodeFrames,
   FRAME_BYTES,
+  MAX_REPLAY_DATA_CHARS,
   MAX_REPLAY_STEPS,
   parseReplay,
   ReplayError,
@@ -16,30 +16,9 @@ import {
 import { quantizeInput } from "@/game/replay/quantize";
 import { createInput } from "@/game/types/GameTypes";
 import { createDemoProfile } from "@/lib/github/demo";
-import { LANDSCAPE, PORTRAIT, botInput, makeEngine } from "./helpers";
+import { LANDSCAPE, PORTRAIT, makeEngine, playRun } from "./helpers";
 
 const weeks = createDemoProfile("replay-test").calendar.weeks;
-
-/**
- * Plays a run the way the browser does: variable frame times through
- * `engine.update`, a bot pilot, and a reduced-effects toggle mid-run (which
- * changes hit-stop and therefore the simulation).
- */
-function playRun(engine: GameEngine, maxFrames: number): ReplayRecorder {
-  const recorder = new ReplayRecorder();
-  engine.recorder = recorder;
-  const input = createInput();
-  const frameTimes = [1 / 60, 1 / 50, 1 / 144, 1 / 30, 0.004];
-  for (let f = 0; f < maxFrames && engine.status === "running"; f++) {
-    if (f === 400) engine.setHitStopEnabled(false);
-    if (f === 900) engine.setHitStopEnabled(true);
-    botInput(engine, input);
-    // Analog wobble so quantization is actually exercised.
-    input.moveX *= 0.9 + 0.1 * Math.sin(f * 0.37);
-    engine.update(frameTimes[f % frameTimes.length], input);
-  }
-  return recorder;
-}
 
 function withFrames(replay: Replay, edit: (frames: Uint8Array) => Uint8Array, steps = replay.header.steps): Replay {
   const frames = edit(decodeFrames(replay.data, replay.header.steps));
@@ -105,6 +84,16 @@ describe("replay codec", () => {
     const data = encodeFrames(frames, steps);
     expect(decodeFrames(data, steps)).toEqual(frames);
     expect(data.length).toBeLessThan(steps * FRAME_BYTES);
+  });
+
+  it("accepts the longest, least compressible run the step limit allows", () => {
+    // Analog input that changes every step: run-length encoding saves nothing.
+    const steps = MAX_REPLAY_STEPS;
+    const frames = new Uint8Array(steps * FRAME_BYTES);
+    for (let i = 0; i < steps; i++) frames[i * FRAME_BYTES] = i % 2 ? 1 : 0xff;
+    const data = encodeFrames(frames, steps);
+    expect(data.length).toBeLessThanOrEqual(MAX_REPLAY_DATA_CHARS);
+    expect(decodeFrames(data, steps)).toEqual(frames);
   });
 
   it("rejects malformed data", () => {
