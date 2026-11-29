@@ -78,7 +78,7 @@ function HoldButton({
 }
 
 /** On-screen controls for touch devices: joystick plus action buttons. */
-export function TouchControls({ input, stormReady }: { input: InputManager; stormReady: boolean }) {
+export function TouchControls({ input, stormReady, autoFire }: { input: InputManager; stormReady: boolean; autoFire: boolean }) {
   return (
     <div className="safe-pad pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between pb-4">
       <Joystick input={input} />
@@ -102,8 +102,8 @@ export function TouchControls({ input, stormReady }: { input: InputManager; stor
           className="h-14 w-14 border-line bg-white/5 text-[10px] text-text"
         />
         <HoldButton
-          label="FIRE"
-          hint="Fire laser (hold)"
+          label={autoFire ? "AUTO" : "FIRE"}
+          hint={autoFire ? "Fire laser (auto-fire is on; hold to fire anyway)" : "Fire laser (hold)"}
           onChange={(d) => input.setButton("fire", d)}
           className="h-20 w-20 border-cyan bg-cyan/20 text-sm text-cyan"
         />

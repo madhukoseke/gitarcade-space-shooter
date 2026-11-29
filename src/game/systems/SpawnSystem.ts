@@ -2,6 +2,7 @@ import { CONFIG } from "../core/GameConfig";
 import type { GameEngine } from "../core/GameEngine";
 import type { PowerUpType } from "../types/ContributionTypes";
 import type { Enemy, PowerUp } from "../types/GameTypes";
+import { applyDifficultyMode, modeEnemyHealth } from "../generation/DifficultyScaler";
 import { startBossWarning } from "./BossSystem";
 
 /** Loads a sector. `instant` places enemies directly in formation (intro/restart). */
@@ -9,7 +10,7 @@ export function loadSector(g: GameEngine, index: number, instant: boolean): void
   for (const e of g.enemies) e.active = false;
   g.sectorIndex = index;
   const sector = g.sectors[index];
-  g.difficulty = sector.difficulty;
+  g.difficulty = applyDifficultyMode(sector.difficulty, g.mode);
   g.attackPattern = sector.attackPattern;
   g.attackTimer = sector.difficulty.attackInterval;
   g.wave = 0;
@@ -33,11 +34,14 @@ export function spawnWave(g: GameEngine, wave: number, instant: boolean): void {
     e.z = spec.position.z;
     e.col = spec.col;
     e.row = spec.row;
-    e.hp = spec.health;
-    e.maxHp = spec.health;
+    e.hp = modeEnemyHealth(spec.type, spec.health, g.mode, spec.peak);
+    e.maxHp = e.hp;
     e.radius = base.radius;
     e.scoreBonus = spec.scoreBonus;
     e.synthetic = spec.synthetic;
+    e.date = spec.date;
+    e.count = spec.contributionCount;
+    e.peak = spec.peak;
     e.minion = false;
     e.fireCd = 1.2 + g.rng() * base.fireInterval;
     if (instant) {

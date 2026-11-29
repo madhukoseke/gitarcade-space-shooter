@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CONFIG } from "@/game/core/GameConfig";
 import { ENEMY_TYPES, type EnemyType } from "@/game/types/EnemyTypes";
+import { FLASH_DURATION, nextFlashStart } from "./flash";
 import { useGame } from "./GameContext";
 import { buildEnemyGeometry } from "./geometry";
 
@@ -24,11 +25,17 @@ const EMISSIVE: Record<EnemyType, string> = {
   elite: "#26a641",
 };
 const MINION_COLOR = new THREE.Color("#ff6a8a");
-const FLASH_COLOR = new THREE.Color(3, 3, 3);
+/** Hit feedback: bright, but not a full white-out. */
+const HIT_COLOR = new THREE.Color(2, 2, 2);
+/** Steady highlight while a ship winds up a dive. */
+const TELEGRAPH_COLOR = new THREE.Color(2.2, 2.2, 2.2);
+const PEAK_COLOR = new THREE.Color(2.4, 1.8, 0.35);
+/** Length of the dive wind-up in EnemyAISystem; the ship is highlighted during it. */
+const WINDUP = 0.35;
 
 /** All enemies of one class share a geometry, a material and one draw call. */
 export function EnemyFleet() {
-  const { engine } = useGame();
+  const { engine, reducedEffects } = useGame();
   const meshes = useRef<(THREE.InstancedMesh | null)[]>([]);
   const geometries = useMemo(() => ENEMY_TYPES.map(buildEnemyGeometry), []);
   const materials = useMemo(
@@ -47,6 +54,9 @@ export function EnemyFleet() {
   );
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const countsRef = useRef([0, 0, 0, 0]);
+  const crown = useRef<THREE.Mesh>(null);
+  /** When each pooled enemy's current hit flash started, for rate limiting. */
+  const flashStarts = useRef(new Float64Array(engine.enemies.length).fill(-10));
 
   useEffect(
     () => () => {
@@ -60,9 +70,15 @@ export function EnemyFleet() {
     const t = performance.now() / 1000;
     const reveal = engine.fleetReveal;
     const counts = countsRef.current;
+    let peakFound = false;
     counts[0] = counts[1] = counts[2] = counts[3] = 0;
-    for (const e of engine.enemies) {
-      if (!e.active) continue;
+    const starts = flashStarts.current;
+    for (let slot = 0; slot < engine.enemies.length; slot++) {
+      const e = engine.enemies[slot];
+      if (!e.active) {
+        starts[slot] = -10;
+        continue;
+      }
       const ti = TYPE_INDEX[e.type];
       const mesh = meshes.current[ti];
       if (!mesh) continue;
@@ -78,8 +94,24 @@ export function EnemyFleet() {
       dummy.scale.setScalar(reveal * (1 + Math.max(0, e.hitFlash) * 1.6));
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, e.hitFlash > 0 ? FLASH_COLOR : e.minion ? MINION_COLOR : BASE_COLORS[e.type]);
+      // A dive starts with a short wind-up; a steady highlight (one flash per dive,
+      // never a strobe) makes the attack readable.
+      const telegraph = diving && e.timer < WINDUP;
+      // Hit flashes are rate-limited per ship to three a second, and off with reduced effects.
+      starts[slot] = nextFlashStart(starts[slot], e.hitFlash > 0 && !reducedEffects, t);
+      const hit = t - starts[slot] < FLASH_DURATION;
+      mesh.setColorAt(
+        i,
+        telegraph ? TELEGRAPH_COLOR : hit ? HIT_COLOR : e.peak ? PEAK_COLOR : e.minion ? MINION_COLOR : BASE_COLORS[e.type],
+      );
+      if (e.peak && crown.current) {
+        peakFound = true;
+        crown.current.position.set(e.x, e.y + 0.62 + bob, e.z + 0.1);
+        crown.current.rotation.set(Math.PI / 2 - 0.3, 0, t * 2);
+        crown.current.scale.setScalar(reveal);
+      }
     }
+    if (crown.current) crown.current.visible = peakFound;
     for (let ti = 0; ti < 4; ti++) {
       const mesh = meshes.current[ti];
       if (!mesh) continue;
@@ -101,6 +133,11 @@ export function EnemyFleet() {
           frustumCulled={false}
         />
       ))}
+      {/* Crown over the Peak Day ship: shape and colour both mark it. */}
+      <mesh ref={crown} visible={false}>
+        <torusGeometry args={[0.32, 0.06, 6, 5]} />
+        <meshBasicMaterial color={[2.6, 2, 0.4]} toneMapped={false} />
+      </mesh>
     </>
   );
 }

@@ -29,6 +29,7 @@ Real profiles need a server-side token for GitHub's GraphQL API.
 
 1. Create a token at <https://github.com/settings/tokens>: a classic token with the `read:user` scope, or a fine-grained token with no extra permissions.
 2. Copy `.env.example` to `.env.local` and set `GITHUB_TOKEN`.
+3. Optional: set `NEXT_PUBLIC_SITE_URL` to the public URL so social-preview images get absolute links. On Vercel the production domain is used automatically.
 
 The token is read only in the API route on the server. Never rename it with a `NEXT_PUBLIC_` prefix. Without a token the app still runs: `/demo` works, and real usernames show a friendly error that links to the demo.
 
@@ -68,6 +69,8 @@ The app is a standard Next.js App Router project and deploys to Vercel without e
 
 Any Node host that can run `pnpm build && pnpm start` also works. Details in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
+Before a public launch, work through [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md).
+
 ## Controls
 
 | Key | Action |
@@ -78,6 +81,14 @@ Any Node host that can run `pnpm build && pnpm start` also works. Details in [do
 | Shift | Dash |
 | E | Code Storm (needs full energy) |
 | Esc (or P) | Pause |
+
+Gamepads (standard mapping) work too: left stick or d-pad moves, A fires, B is Plasma, X or LT dashes, Y or RT is Code Storm, Start pauses. Auto-fire (pause menu) fires the laser whenever an enemy is lined up; it is on by default on touch devices.
+
+Pick **Relaxed**, **Normal** or **Hard** on the briefing screen. Your best score per profile and difficulty is kept in this browser only.
+
+## Performance overlay
+
+Add `?debug=1` to any game URL (for example `/demo?debug=1`) to show FPS, p50/p95 frame time, draw calls, triangles and live entity counts. Use it on your own hardware: automated runs use software WebGL and say nothing about real frame rates.
 
 ## Known limitations
 

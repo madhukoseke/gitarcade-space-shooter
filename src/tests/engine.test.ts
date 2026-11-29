@@ -5,7 +5,9 @@ import { createInput } from "@/game/types/GameTypes";
 import { createDemoProfile } from "@/lib/github/demo";
 import { DT, PORTRAIT, botInput, makeEngine, makeWeeks, stepFor } from "./helpers";
 
-const oneEnemy = () => makeWeeks(4, (w, d) => (w === 1 && d === 3 ? 1 : 0));
+// Sector 1 (weeks 4-7) holds a busier day, so Peak Day never lands on the test enemies in sector 0.
+const PEAK_ELSEWHERE = (w: number, d: number) => w === 6 && d === 0;
+const oneEnemy = () => makeWeeks(8, (w, d) => (w === 1 && d === 3 ? 1 : PEAK_ELSEWHERE(w, d) ? 4 : 0));
 
 describe("player movement", () => {
   it("responds to input and stays inside the arena", () => {
@@ -80,7 +82,7 @@ describe("shooting and collisions", () => {
   });
 
   it("plasma damages neighbours in its blast radius", () => {
-    const engine = makeEngine(makeWeeks(4, (w, d) => (w === 1 && (d === 5 || d === 6) ? 1 : 0)));
+    const engine = makeEngine(makeWeeks(8, (w, d) => (w === 1 && (d === 5 || d === 6) ? 1 : PEAK_ELSEWHERE(w, d) ? 4 : 0)));
     const lowest = engine.enemies.filter((e) => e.active).sort((a, b) => a.y - b.y)[0];
     const input = createInput();
     engine.player.x = lowest.x;

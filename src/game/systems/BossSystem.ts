@@ -18,8 +18,8 @@ function spawnBoss(g: GameEngine): void {
   b.active = true;
   b.x = 0;
   b.y = g.arena.halfH + 4;
-  b.hp = c.health;
-  b.maxHp = c.health;
+  b.hp = Math.round(c.health * CONFIG.difficultyModes[g.mode].enemyHealth);
+  b.maxHp = b.hp;
   b.phase = 1;
   b.t = 0;
   b.entering = c.enterTime;
@@ -81,6 +81,9 @@ function summon(g: GameEngine): void {
     e.type = "drone";
     e.minion = true;
     e.synthetic = true;
+    e.date = "";
+    e.count = 0;
+    e.peak = false;
     e.homeX = -span + (slot / (CONFIG.boss.maxMinions - 1)) * span * 2;
     e.homeY = bossHomeY(g) - 3.2;
     e.z = 0;
@@ -166,6 +169,7 @@ export function updateBoss(g: GameEngine, dt: number): void {
     b.summonCd = 1.5;
     g.spawnBurst(b.x, b.y, 30, 10, 1, 0.4, 0.6, 0.2, 0.7);
     g.shake = Math.max(g.shake, 0.5);
+    g.triggerHitStop(CONFIG.hitStop.bossPhase);
     g.emit({ type: "bossPhase", value: phase });
   }
   if (b.stagger > 0) {

@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { EMITTERS } from "@/game/systems/ShootingSystem";
+import { safeBlinkOn } from "./flash";
 import { useGame } from "./GameContext";
 
 const HULL = "#c9d6e6";
@@ -14,21 +15,28 @@ const FLAME: [number, number, number] = [0.5, 2.2, 3.2];
 
 /** Procedural fighter. Nose along +Y, top toward the camera (+Z). */
 export function PlayerShip() {
-  const { engine } = useGame();
+  const { engine, reducedEffects } = useGame();
   const group = useRef<THREE.Group>(null);
   const flameL = useRef<THREE.Group>(null);
   const flameR = useRef<THREE.Group>(null);
   const shield = useRef<THREE.Mesh>(null);
   const shieldMat = useRef<THREE.MeshBasicMaterial>(null);
+  const light = useRef<THREE.PointLight>(null);
 
   useFrame(() => {
     const g = group.current;
     if (!g) return;
     const p = engine.player;
     const t = performance.now() / 1000;
-    const blink = p.invuln > 0 && p.dashTime <= 0 && Math.floor(t * 18) % 2 === 0;
+    // Invulnerability blink at a photosensitivity-safe rate; the ship stays solid with reduced effects.
+    const blink = p.invuln > 0 && p.dashTime <= 0 && !reducedEffects && !safeBlinkOn(t);
     g.visible = p.alive && !blink;
     g.position.set(p.x, p.y, 0);
+    // Kept outside the blinking group so the scene's light count stays constant.
+    if (light.current) {
+      light.current.intensity = g.visible ? 6 : 0;
+      light.current.position.set(p.x, p.y - 0.9, 0.4);
+    }
     // Bank into turns and pitch slightly with vertical speed.
     g.rotation.set(0.32 + p.vy * 0.012, THREE.MathUtils.clamp(p.vx * 0.05, -0.75, 0.75), -p.vx * 0.012);
 
@@ -118,8 +126,8 @@ export function PlayerShip() {
             </group>
           </group>
         ))}
-        <pointLight color="#56e0ff" intensity={6} distance={5} position={[0, -0.9, 0.4]} />
       </group>
+      <pointLight ref={light} color="#56e0ff" intensity={6} distance={5} />
       <mesh ref={shield} visible={false}>
         <sphereGeometry args={[0.95, 20, 14]} />
         <meshBasicMaterial ref={shieldMat} color={[0.3, 1.0, 1.5]} transparent opacity={0.035} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />

@@ -4,6 +4,15 @@ export interface ShareInfo {
   username: string;
   simulated: boolean;
   result: GameResult;
+  /** Link back to the game for this profile (or the demo). */
+  url?: string;
+}
+
+const MODE_LABEL: Record<GameResult["difficulty"], string> = { relaxed: "Relaxed", normal: "Normal", hard: "Hard" };
+
+/** Where a shared result should send people: the same profile's battlefield, or the demo. */
+export function playUrl(origin: string, username: string, simulated: boolean): string {
+  return simulated ? `${origin}/demo` : `${origin}/play/${encodeURIComponent(username)}`;
 }
 
 export const CARD_WIDTH = 1200;
@@ -20,13 +29,14 @@ export function formatScore(score: number): string {
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-export function resultText({ username, simulated, result }: ShareInfo): string {
+export function resultText({ username, simulated, result, url }: ShareInfo): string {
   const lines = [
     `GitArcade: Space Shooter — @${username}${simulated ? " (simulated demo data)" : ""}`,
     result.victory ? "Merge Conflict resolved. Victory!" : "Game over.",
     `Score ${formatScore(result.score)} · Sector ${pad2(result.sectorReached)}/${pad2(result.sectorCount)} · ` +
-      `${result.kills} enemies · ${formatTime(result.time)} survived · rating ${result.rating}`,
-    "Your contributions. Your battlefield.",
+      `${result.kills} enemies · ${formatTime(result.time)} survived · rating ${result.rating} · ${MODE_LABEL[result.difficulty]}`,
+    `Cleared ${result.destroyedDates.length} of ${result.activeDays} active days.`,
+    url ? `Your contributions. Your battlefield. ${url}` : "Your contributions. Your battlefield.",
   ];
   return lines.join("\n");
 }
@@ -96,7 +106,7 @@ function drawShip(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: numb
 
 /** Draws the share card on a canvas. Pure 2D canvas; nothing is uploaded. */
 export function drawResultCard(canvas: HTMLCanvasElement, info: ShareInfo): void {
-  const { username, simulated, result } = info;
+  const { username, simulated, result, url } = info;
   canvas.width = CARD_WIDTH;
   canvas.height = CARD_HEIGHT;
   const ctx = canvas.getContext("2d");
@@ -148,6 +158,10 @@ export function drawResultCard(canvas: HTMLCanvasElement, info: ShareInfo): void
   ctx.fillStyle = result.victory ? "#39d353" : "#ff5d84";
   ctx.font = "900 62px 'Arial Black', Arial, sans-serif";
   ctx.fillText(result.victory ? "VICTORY" : "GAME OVER", 70, 180);
+  const titleWidth = ctx.measureText(result.victory ? "VICTORY" : "GAME OVER").width;
+  ctx.fillStyle = "#8b9bb3";
+  ctx.font = "700 22px Menlo, Consolas, monospace";
+  ctx.fillText(MODE_LABEL[result.difficulty].toUpperCase(), 70 + titleWidth + 24, 180);
 
   ctx.fillStyle = "#dbe7f7";
   ctx.font = "700 40px Menlo, Consolas, monospace";
@@ -183,7 +197,14 @@ export function drawResultCard(canvas: HTMLCanvasElement, info: ShareInfo): void
 
   ctx.fillStyle = "#8b9bb3";
   ctx.font = "400 20px Menlo, Consolas, monospace";
-  ctx.fillText("Your contributions. Your battlefield.  ·  Local result, not verified or ranked.", 70, 592);
+  ctx.fillText("Local result, not verified or ranked.", 70, 592);
+  if (url) {
+    ctx.fillStyle = "#56e0ff";
+    ctx.font = "700 20px Menlo, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(url.replace(/^https?:\/\//, ""), CARD_WIDTH - 60, 592);
+    ctx.textAlign = "left";
+  }
 }
 
 export function cardToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {

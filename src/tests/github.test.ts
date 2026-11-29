@@ -185,7 +185,8 @@ describe("GET /api/github/contributions", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const response = await call("?username=ghost-user");
     expect(response.status).toBe(status);
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    // An unknown user is cached briefly at the CDN; transient failures never are.
+    expect(response.headers.get("Cache-Control")).toBe(code === "NOT_FOUND" ? "public, s-maxage=300" : "no-store");
     const body = await response.json();
     expect(body.error.code).toBe(code);
     expect(body.error.message).not.toMatch(/server-secret|GraphQL|stack|Error:/);

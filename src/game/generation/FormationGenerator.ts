@@ -62,6 +62,7 @@ export function generateFormation(
       wave: 0,
       scoreBonus: contributionBonus(cell.day.count),
       synthetic: false,
+      peak: false,
     });
     if (enemies.length >= CONFIG.sector.maxEnemies) break;
   }
@@ -107,6 +108,7 @@ export function generatePatrol(
       wave: 0,
       scoreBonus: 0,
       synthetic: true,
+      peak: false,
     });
   }
   return enemies;

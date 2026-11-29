@@ -4,6 +4,8 @@ import { createContext, useContext } from "react";
 import type { GameEngine } from "@/game/core/GameEngine";
 import type { InputState } from "@/game/types/GameTypes";
 import type { QualityPreset } from "@/stores/settingsStore";
+import type { DebugStats } from "./DebugStats";
+import type { TagLayer } from "./TagLayer";
 
 /** Mutable camera rig shared between the camera and the intro sequence. */
 export class CameraRig {
@@ -33,6 +35,10 @@ export interface GameContextValue {
   getInput: (dt: number) => InputState;
   /** "run" steps the simulation, "effects" only animates particles, "frozen" does nothing. */
   mode: () => SimulationMode;
+  /** Floating kill labels; absent on the landing preview. */
+  tags?: TagLayer;
+  /** Present only with `?debug=1`. */
+  debug?: DebugStats;
 }
 
 export const GameContext = createContext<GameContextValue | null>(null);

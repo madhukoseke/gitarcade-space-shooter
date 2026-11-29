@@ -1,19 +1,39 @@
 "use client";
 
-import type { ContributionProfile } from "@/game/types/ContributionTypes";
+import { useMemo } from "react";
+import { CONFIG } from "@/game/core/GameConfig";
+import type { ContributionProfile, PeakDay } from "@/game/types/ContributionTypes";
+import type { DifficultyMode } from "@/game/types/GameTypes";
+import { shortDate } from "@/components/game/TagLayer";
+import { formatScore } from "@/lib/share/resultCard";
+import { loadBest } from "@/lib/progress/personalBest";
 import { ControlsList } from "./ControlsList";
+
+const MODES: DifficultyMode[] = ["relaxed", "normal", "hard"];
+const MODE_NOTES: Record<DifficultyMode, string> = {
+  relaxed: "Fewer shots, softer hits",
+  normal: "The intended balance",
+  hard: "Tougher fleet, harder hits",
+};
 
 interface BriefingProps {
   profile: ContributionProfile;
   sectorCount: number;
   running: boolean;
   touch: boolean;
+  difficulty: DifficultyMode;
+  autoFire: boolean;
+  peak: PeakDay | null;
+  onDifficulty: (mode: DifficultyMode) => void;
   onLaunch: () => void;
   onSkip: () => void;
 }
 
 /** Pre-flight panel shown over the floating contribution graph. */
-export function Briefing({ profile, sectorCount, running, touch, onLaunch, onSkip }: BriefingProps) {
+export function Briefing({
+  profile, sectorCount, running, touch, difficulty, autoFire, peak, onDifficulty, onLaunch, onSkip,
+}: BriefingProps) {
+  const best = useMemo(() => loadBest(profile.username, difficulty), [profile.username, difficulty]);
   if (running) {
     return (
       <div className="safe-pad absolute inset-x-0 bottom-0 z-20 flex justify-center pb-8">
@@ -59,10 +79,43 @@ export function Briefing({ profile, sectorCount, running, touch, onLaunch, onSki
           {profile.simulated ? "" : " GitHub's calendar counts qualifying activity; it is not a record of everything you've built."}
         </p>
 
+        {peak ? (
+          <p className="mt-3 text-xs text-muted">
+            <span aria-hidden className="text-amber">♛ </span>
+            <span className="text-amber">Peak day:</span> {shortDate(peak.date)} with {peak.count} contributions becomes a
+            crowned elite in sector {String(peak.sectorIndex + 1).padStart(2, "0")}.
+          </p>
+        ) : null}
+
+        <fieldset className="mt-4">
+          <legend className="mb-2 text-[10px] tracking-widest text-muted">DIFFICULTY</legend>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Difficulty">
+            {MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={difficulty === mode}
+                onClick={() => onDifficulty(mode)}
+                className={`pointer-events-auto rounded-md border px-2 py-2 text-left text-xs ${
+                  difficulty === mode ? "border-neon bg-neon/10 text-text" : "border-line text-muted hover:text-text"
+                }`}
+              >
+                <span className="display block text-[11px] font-bold">
+                  {difficulty === mode ? "● " : "○ "}
+                  {CONFIG.difficultyModes[mode].label}
+                </span>
+                <span className="block text-[10px] text-muted">{MODE_NOTES[mode]}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
         {touch ? (
           <p className="mt-4 text-xs text-muted">
             Left thumb: move. Right side: <span className="text-text">FIRE</span>, <span className="text-text">PLASMA</span>,{" "}
             <span className="text-text">DASH</span> and <span className="text-text">STORM</span>.
+            {autoFire ? " Auto-fire is on: the laser fires whenever an enemy is lined up (change it in the pause menu)." : ""}
           </p>
         ) : (
           <div className="mt-4">
@@ -71,7 +124,14 @@ export function Briefing({ profile, sectorCount, running, touch, onLaunch, onSki
         )}
 
         <div className="mt-5 flex items-center justify-between gap-3">
-          <p className="text-[11px] text-muted">3 lives · shield absorbs damage first</p>
+          <p className="text-[11px] text-muted">
+            3 lives · shield absorbs damage first
+            {best ? (
+              <span className="block text-text" data-testid="briefing-best">
+                Your best ({CONFIG.difficultyModes[difficulty].label}): {formatScore(best.score)} · {best.rating}
+              </span>
+            ) : null}
+          </p>
           <button type="button" className="btn btn-primary pointer-events-auto" onClick={onLaunch} autoFocus>
             Launch
           </button>

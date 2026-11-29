@@ -190,3 +190,22 @@ body {
     opacity: 0;
   }
 }
+
+/* Floating kill labels (positioned by TagLayer). */
+.kill-tag {
+  will-change: transform, opacity;
+  color: var(--text);
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.95), 0 1px 2px rgba(0, 0, 0, 0.95);
+}
+.kill-tag > span:last-child {
+  color: var(--amber);
+}
+.kill-tag[data-tone="day"] > span:first-child {
+  color: var(--green);
+}
+.kill-tag[data-tone="peak"] > span:first-child {
+  color: var(--amber);
+}
+.kill-tag[data-tone="plain"] > span:first-child {
+  color: var(--amber);
+}

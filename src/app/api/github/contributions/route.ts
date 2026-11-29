@@ -11,7 +11,11 @@ function errorResponse(code: ApiErrorCode, headers?: Record<string, string>) {
   const info = API_ERRORS[code];
   return NextResponse.json(
     { error: { code, message: info.message } },
-    { status: info.status || 500, headers: { "Cache-Control": "no-store", ...headers } },
+    {
+      status: info.status || 500,
+      // An unknown user is a stable answer worth caching briefly; other errors are not.
+      headers: { "Cache-Control": code === "NOT_FOUND" ? "public, s-maxage=300" : "no-store", ...headers },
+    },
   );
 }
 

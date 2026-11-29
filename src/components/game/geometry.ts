@@ -81,21 +81,3 @@ export function buildPowerUpGeometry(type: PowerUpType): THREE.BufferGeometry {
       ]);
   }
 }
-
-/** Soft radial-gradient texture used for the nebula clouds. */
-export function createGlowTexture(inner: string, size = 128): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    gradient.addColorStop(0, inner);
-    gradient.addColorStop(0.45, inner.replace(/[\d.]+\)$/, "0.25)"));
-    gradient.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, size, size);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}

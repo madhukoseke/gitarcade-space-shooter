@@ -53,6 +53,15 @@ export interface GeneratedEnemy {
   scoreBonus: number;
   /** True for filler enemies that do not correspond to GitHub activity. */
   synthetic: boolean;
+  /** True for the single busiest day of the calendar (Peak Day). */
+  peak: boolean;
+}
+
+/** The busiest day of the calendar, shown as a marked elite. */
+export interface PeakDay {
+  date: string;
+  count: number;
+  sectorIndex: number;
 }
 
 export interface SectorDifficulty {
@@ -79,4 +88,6 @@ export interface Sector {
   attackPattern: AttackPattern;
   difficulty: SectorDifficulty;
   powerUp: PowerUpType | null;
+  /** Present when this sector holds the calendar's Peak Day. */
+  peak: PeakDay | null;
 }

@@ -1,6 +1,6 @@
 import { calendarRange, levelFromGitHub } from "@/game/generation/ContributionParser";
 import type { ContributionProfile, ContributionWeek } from "@/game/types/ContributionTypes";
-import { fetchContributionCalendar, type FetchOptions, type GitHubUser } from "./client";
+import { fetchContributionCalendar, GitHubError, type FetchOptions, type GitHubUser } from "./client";
 
 /** GitHub returns up to 53 partial weeks for a rolling year. */
 export const MAX_WEEKS = 53;
@@ -40,15 +40,24 @@ export function normalizeUser(user: GitHubUser): ContributionProfile {
   };
 }
 
-interface CacheEntry {
-  expires: number;
-  profile: ContributionProfile;
-}
+/** Unknown users are remembered briefly so probing random names doesn't spend a GitHub call each time. */
+export const NOT_FOUND_TTL_MS = 5 * 60 * 1000;
+
+type CacheEntry = { expires: number } & ({ profile: ContributionProfile } | { error: GitHubError });
 
 const cache = new Map<string, CacheEntry>();
 
 export function clearContributionCache(): void {
   cache.clear();
+}
+
+function remember(key: string, entry: CacheEntry): void {
+  cache.delete(key);
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, entry);
 }
 
 export interface GetOptions extends FetchOptions {
@@ -57,19 +66,28 @@ export interface GetOptions extends FetchOptions {
 
 /**
  * Returns a user's normalized contribution calendar. Successful results are
- * cached in memory for an hour; failures are never cached.
+ * cached in memory for an hour and unknown users for five minutes; other
+ * failures (outages, rate limits, timeouts) are never cached.
  */
 export async function getContributions(username: string, options: GetOptions): Promise<ContributionProfile> {
   const now = options.now ?? Date.now;
   const key = username.toLowerCase();
   const hit = cache.get(key);
-  if (hit && hit.expires > now()) return hit.profile;
-
-  const profile = normalizeUser(await fetchContributionCalendar(username, options));
-  if (cache.size >= MAX_CACHE_ENTRIES) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
+  if (hit && hit.expires > now()) {
+    if ("error" in hit) throw hit.error;
+    return hit.profile;
   }
-  cache.set(key, { expires: now() + CACHE_TTL_MS, profile });
+
+  let user: GitHubUser;
+  try {
+    user = await fetchContributionCalendar(username, options);
+  } catch (error) {
+    if (error instanceof GitHubError && error.code === "NOT_FOUND") {
+      remember(key, { expires: now() + NOT_FOUND_TTL_MS, error });
+    }
+    throw error;
+  }
+  const profile = normalizeUser(user);
+  remember(key, { expires: now() + CACHE_TTL_MS, profile });
   return profile;
 }

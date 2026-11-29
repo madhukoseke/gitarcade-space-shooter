@@ -68,6 +68,20 @@ export function normalizeUsername(raw: unknown): NormalizeResult {
   return { ok: true, username: input };
 }
 
+/**
+ * Normalizes the `[username]` segment of a route. Malformed percent-encoding
+ * (for example `/play/%E0`) is treated as an invalid name rather than thrown.
+ */
+export function normalizeRouteUsername(segment: string): NormalizeResult {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    return fail("invalid", "That doesn't look like a GitHub username.");
+  }
+  return normalizeUsername(decoded);
+}
+
 const levelSchema = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 
 /** Shape of a successful /api/github/contributions response, validated on the client too. */
