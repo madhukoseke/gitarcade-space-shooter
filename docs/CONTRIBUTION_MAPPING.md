@@ -19,6 +19,8 @@
 - **Dense sectors.** More than 16 enemies: the first two weeks enter first and the last two follow when three or fewer ships remain. Every cell is kept.
 - **Empty sectors.** A small drone patrol is generated, marked `synthetic: true`, and the HUD shows "NO ACTIVITY · GENERATED PATROL". Patrol ships carry no date and no contribution count.
 - **Attack pattern and power-up.** Chosen per sector from the seeded stream.
+- **Peak Day** (generator v2). The busiest day (highest count, earliest date on a tie) becomes an elite whatever its level, with health fixed at 1.5× the elite's sector health and a score bonus of its contribution bonus + 1,000. `GENERATOR_VERSION` is 2 because this changes generated output.
+- **Difficulty modes** are applied by the engine, not the generator, so they never change formations or seeds.
 
 ## Seed
 

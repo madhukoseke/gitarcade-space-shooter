@@ -72,3 +72,30 @@ Drop chance 6% (16% from elites), never more often than every 9 s.
 ## Accessibility
 
 Keyboard-operable menus with visible focus, pause on Esc and when the tab is hidden, volume and mute, a reduced-effects switch (no shake, bloom or damage flash), `prefers-reduced-motion` support (intro and countdown are shortened, the landing preview is frozen), text labels and shapes alongside every colour cue.
+
+## Difficulty modes
+
+Chosen on the briefing screen and remembered per browser. Modes change combat numbers only; formations and seeds are identical, so a calendar always produces the same fleet.
+
+| Mode | Enemy health | Fire rate | Bullet speed | Divers | Time between dives | Damage taken |
+| --- | --- | --- | --- | --- | --- | --- |
+| Relaxed | ×0.75 | ×0.7 | ×0.85 | −1 | ×1.35 | ×0.6 |
+| Normal | ×1 | ×1 | ×1 | ±0 | ×1 | ×1 |
+| Hard | ×1.25 | ×1.3 | ×1.15 | +1 | ×0.8 | ×1.25 |
+
+All results stay clamped (fire rate ≤ ×2.4, bullet speed ≤ ×1.7, 1–5 divers, at least 1 s between dives). The rating is still score ÷ par; the result screen and share card name the mode.
+
+## Peak Day
+
+The single busiest day of the calendar (earliest date on a tie) becomes a crowned, gold elite with a fixed ×1.5 health and a 1,000-point bonus. Its health never depends on the count. The briefing names it, its sector banner announces it, and destroying it shows a banner.
+
+## Game feel
+
+- **Kill tags.** Each destroyed contribution ship floats its date, count and points ("Mar 14 · 9 contributions  +400 ×3"). Patrol ships and boss minions show points only.
+- **Hit-stop.** The simulation freezes for 3 steps on armored/elite kills, 4 on a hull hit and 6 on a boss phase change. Off with reduced effects.
+- **Dive telegraph.** A diving ship flashes white during its 0.35 s wind-up and plays a rising tone.
+- **Auto-fire.** When on, the laser fires whenever an enemy or the boss is lined up with the ship.
+
+## Personal best and recap
+
+Each finished run is compared with the best for that profile and difficulty, stored in `localStorage` (`gitarcade-best-v1`). The result screen shows the calendar with destroyed days filled and surviving days outlined, how many active days were cleared, and the busiest day destroyed.

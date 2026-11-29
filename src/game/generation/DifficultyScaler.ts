@@ -1,5 +1,6 @@
 import { CONFIG } from "../core/GameConfig";
 import type { SectorDifficulty } from "../types/ContributionTypes";
+import type { DifficultyMode } from "../types/GameTypes";
 import type { EnemyType } from "../types/EnemyTypes";
 
 /**
@@ -29,4 +30,28 @@ export function enemyHealth(type: EnemyType, difficulty: SectorDifficulty): numb
 export function contributionBonus(count: number): number {
   const c = Math.max(0, Math.floor(count));
   return Math.min(CONFIG.sector.contributionBonusCap, c * CONFIG.sector.contributionBonusPerCount);
+}
+
+/**
+ * Applies a player-chosen difficulty mode on top of a sector's difficulty.
+ * Generation never depends on the mode, so formations and seeds are identical
+ * across modes; only combat numbers change, and every value stays clamped.
+ */
+export function applyDifficultyMode(d: SectorDifficulty, mode: DifficultyMode): SectorDifficulty {
+  const m = CONFIG.difficultyModes[mode];
+  return {
+    healthMul: d.healthMul * m.enemyHealth,
+    fireRateMul: Math.min(2.4, d.fireRateMul * m.fireRate),
+    bulletSpeedMul: Math.min(1.7, d.bulletSpeedMul * m.bulletSpeed),
+    attackInterval: Math.max(1, d.attackInterval * m.attackInterval),
+    maxAttackers: Math.max(1, Math.min(5, d.maxAttackers + m.attackers)),
+    maxEnemyBullets: d.maxEnemyBullets,
+  };
+}
+
+/** Enemy health for a mode: generated health scaled by the mode, never above the mode's cap. */
+export function modeEnemyHealth(type: EnemyType, generated: number, mode: DifficultyMode, peak = false): number {
+  const m = CONFIG.difficultyModes[mode].enemyHealth;
+  const cap = CONFIG.enemies[type].health * CONFIG.enemyHealthCapMul * (peak ? CONFIG.peakHealthMul : 1) * m;
+  return Math.max(1, Math.min(cap, Math.round(generated * m)));
 }

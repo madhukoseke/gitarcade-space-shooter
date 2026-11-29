@@ -20,6 +20,7 @@ import type {
   ProjectileKind,
   SectorPhase,
   Stats,
+  DifficultyMode,
 } from "../types/GameTypes";
 import { mulberry32, type Rng } from "../generation/SeedGenerator";
 import { updateBoss } from "../systems/BossSystem";
@@ -50,6 +51,7 @@ export interface EngineOptions {
   /** Attract mode: autopilot preview, player cannot be damaged, sectors loop. */
   attract?: boolean;
   particleCap?: number;
+  mode?: DifficultyMode;
 }
 
 type Listener = (event: GameEvent) => void;
@@ -62,6 +64,7 @@ const makeEnemy = (): Enemy => ({
   active: false, id: "", type: "drone", state: "DESTROYED", x: 0, y: 0, z: 0, vx: 0, vy: 0,
   homeX: 0, homeY: 0, col: 0, row: 0, hp: 0, maxHp: 0, radius: 0.4, timer: 0, fireCd: 0,
   firePattern: 0, diveShots: 0, hitFlash: 0, scoreBonus: 0, minion: false, synthetic: false,
+  date: "", count: 0, peak: false,
 });
 
 const makeParticle = (): Particle => ({
@@ -83,6 +86,13 @@ export class GameEngine {
   readonly sectors: Sector[];
   readonly attract: boolean;
   readonly parScore: number;
+  /** Contribution days that became ships (Peak Day included). */
+  readonly activeDays: number;
+  mode: DifficultyMode;
+  /** Hit-stop is a game-feel freeze; disabled for reduced effects and in tests that need it off. */
+  hitStopEnabled = true;
+  hitStop = 0;
+  readonly destroyedDates = new Set<string>();
 
   player!: Player;
   readonly enemies: Enemy[];
@@ -125,6 +135,8 @@ export class GameEngine {
     this.sectors = options.sectors;
     this.attract = options.attract ?? false;
     this.seed = options.seed;
+    this.mode = options.mode ?? "normal";
+    this.activeDays = this.sectors.reduce((n, s) => n + s.enemies.filter((e) => !e.synthetic).length, 0);
     this.rng = mulberry32(this.seed ^ 0x9e3779b9);
     this.parScore = computeParScore(this.sectors);
     this.stats = createStats(this.parScore);
@@ -166,7 +178,37 @@ export class GameEngine {
     this.activeBullets = 0;
     this.prevDash = false;
     this.prevSpecial = false;
+    this.hitStop = 0;
+    this.destroyedDates.clear();
     loadSector(this, 0, true);
+  }
+
+  /** Changes difficulty and restarts the run. Generated formations are unchanged. */
+  setMode(mode: DifficultyMode): void {
+    this.mode = mode;
+    this.reset();
+  }
+
+  setHitStopEnabled(enabled: boolean): void {
+    this.hitStopEnabled = enabled;
+    if (!enabled) this.hitStop = 0;
+  }
+
+  /** Freezes the simulation for a few fixed steps to give big hits weight. */
+  triggerHitStop(steps: number): void {
+    if (!this.hitStopEnabled || this.attract) return;
+    this.hitStop = Math.max(this.hitStop, steps);
+  }
+
+  /** True when firing now could hit something: an enemy or the boss roughly in line ahead. */
+  hasTargetAhead(): boolean {
+    const p = this.player;
+    if (!p.alive) return false;
+    for (const e of this.enemies) {
+      if (e.active && e.state !== "SPAWNING" && e.y > p.y && Math.abs(e.x - p.x) < e.radius + 0.9) return true;
+    }
+    const b = this.boss;
+    return b.active && b.entering <= 0 && b.dying <= 0 && Math.abs(b.x - p.x) < 2.6;
   }
 
   on(listener: Listener): () => void {
@@ -202,6 +244,10 @@ export class GameEngine {
     if (this.status !== "running") {
       // After the game ends only cosmetic effects keep moving.
       updateParticles(this, dt);
+      return;
+    }
+    if (this.hitStop > 0) {
+      this.hitStop -= 1;
       return;
     }
     this.time += dt;
@@ -351,6 +397,9 @@ export class GameEngine {
       maxCombo: s.maxCombo,
       rating: computeRating(s.score, this.parScore),
       victory: this.status === "victory",
+      difficulty: this.mode,
+      destroyedDates: Array.from(this.destroyedDates),
+      activeDays: this.activeDays,
     };
   }
 

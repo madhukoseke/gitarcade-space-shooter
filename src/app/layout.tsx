@@ -13,7 +13,21 @@ const mono = Geist_Mono({
   subsets: ["latin"],
 });
 
+/** Absolute base for social image URLs: an explicit site URL, else Vercel's production domain. */
+function siteUrl(): URL | undefined {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL;
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  try {
+    if (explicit) return new URL(explicit);
+    if (vercel) return new URL(`https://${vercel}`);
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
   title: "GitArcade: Space Shooter",
   description:
     "Your contributions. Your battlefield. Turn a GitHub contribution calendar into a playable 3D arcade shooter.",

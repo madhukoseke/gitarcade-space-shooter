@@ -1,8 +1,22 @@
 import type { PowerUpType } from "../types/ContributionTypes";
 import type { EnemyType } from "../types/EnemyTypes";
+import type { DifficultyMode } from "../types/GameTypes";
 
 /** Bump when generation rules change so seeds from older versions are not compared. */
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
+
+export interface DifficultyModeSpec {
+  label: string;
+  enemyHealth: number;
+  fireRate: number;
+  bulletSpeed: number;
+  /** Added to the sector's simultaneous-diver limit (result clamped to 1..5). */
+  attackers: number;
+  /** Multiplies the time between dive attacks. */
+  attackInterval: number;
+  /** Multiplies damage the player takes. */
+  damageTaken: number;
+}
 
 export interface EnemySpec {
   health: number;
@@ -88,7 +102,20 @@ export const CONFIG = {
     sectorClear: 1000,
     boss: 5000,
     minion: 50,
+    peakBonus: 1000,
   },
+
+  /** Peak Day: the busiest day becomes an elite with this fixed health multiplier. */
+  peakHealthMul: 1.5,
+
+  /** Hit-stop lengths in fixed steps (1/60 s each). */
+  hitStop: { bigKill: 3, playerHit: 4, bossPhase: 6 },
+
+  difficultyModes: {
+    relaxed: { label: "Relaxed", enemyHealth: 0.75, fireRate: 0.7, bulletSpeed: 0.85, attackers: -1, attackInterval: 1.35, damageTaken: 0.6 },
+    normal: { label: "Normal", enemyHealth: 1, fireRate: 1, bulletSpeed: 1, attackers: 0, attackInterval: 1, damageTaken: 1 },
+    hard: { label: "Hard", enemyHealth: 1.25, fireRate: 1.3, bulletSpeed: 1.15, attackers: 1, attackInterval: 0.8, damageTaken: 1.25 },
+  } satisfies Record<DifficultyMode, DifficultyModeSpec>,
 
   combo: {
     window: 2.6,

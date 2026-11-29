@@ -49,7 +49,10 @@ function updateDive(g: GameEngine, e: Enemy, dt: number): void {
   const shotTimes = e.type === "elite" ? [0.7, 1.3] : [0.8];
   if (e.diveShots < shotTimes.length && e.timer >= shotTimes[e.diveShots] && e.y > p.y + 2) {
     e.diveShots += 1;
-    if (g.activeBullets < g.difficulty.maxEnemyBullets) fireEnemyWeapon(g, e);
+    if (g.activeBullets < g.difficulty.maxEnemyBullets) {
+      fireEnemyWeapon(g, e);
+      g.activeBullets += 1;
+    }
   }
 
   if (e.y < -g.arena.halfH - 1.5) {
@@ -150,6 +153,7 @@ export function updateEnemies(g: GameEngine, dt: number): void {
         e.vx = 0;
         e.vy = 0;
         e.diveShots = 0;
+        g.emit({ type: "diveStart", x: e.x, y: e.y, label: e.type });
       }
     }
   }

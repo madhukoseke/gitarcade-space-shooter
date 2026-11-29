@@ -9,6 +9,24 @@ const MOVE_KEYS: Record<string, [number, number]> = {
   KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
+/** Standard-mapping gamepad: A fire, B plasma, X dash, Y / RT storm, d-pad moves, Start pauses. */
+export const PAD_BUTTONS: Record<VirtualButton, number[]> = {
+  fire: [0],
+  plasma: [1],
+  dash: [2, 6],
+  special: [3, 7],
+};
+const PAD_START = 9;
+const PAD_DPAD = { up: 12, down: 13, left: 14, right: 15 };
+const STICK_DEADZONE = 0.22;
+
+/** Minimal shape of a Gamepad that the input reads; lets tests pass plain objects. */
+export interface PadLike {
+  connected: boolean;
+  axes: readonly number[];
+  buttons: readonly { pressed: boolean; value?: number }[];
+}
+
 const BUTTON_KEYS: Record<string, VirtualButton> = {
   Space: "fire",
   KeyQ: "plasma",
@@ -31,6 +49,7 @@ export class InputManager {
   private readonly virtual: Record<VirtualButton, boolean> = { fire: false, plasma: false, dash: false, special: false };
   private axisX = 0;
   private axisY = 0;
+  private readonly pad = { x: 0, y: 0, fire: false, plasma: false, dash: false, special: false, start: false };
   private attached = false;
 
   setPauseHandler(handler: (() => void) | null): void {
@@ -41,6 +60,7 @@ export class InputManager {
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
     if (!enabled) this.clear();
+    else this.refresh();
   }
 
   attach(): void {
@@ -65,6 +85,8 @@ export class InputManager {
     this.axisX = 0;
     this.axisY = 0;
     this.virtual.fire = this.virtual.plasma = this.virtual.dash = this.virtual.special = false;
+    // Keep `start` so a held Start button doesn't re-toggle pause.
+    Object.assign(this.pad, { x: 0, y: 0, fire: false, plasma: false, dash: false, special: false });
     this.refresh();
   }
 
@@ -84,6 +106,48 @@ export class InputManager {
     if (!el) return false;
     const tag = el.tagName;
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+  }
+
+  /**
+   * Reads the first connected gamepad. Call once per animation frame. Start is
+   * edge-triggered and always toggles pause; other input only applies while enabled.
+   */
+  pollGamepad(pads: readonly (PadLike | null)[] | null | undefined = typeof navigator !== "undefined" ? navigator.getGamepads?.() : null): void {
+    const pad = pads?.find((p): p is PadLike => !!p && p.connected) ?? null;
+    const prev = this.pad;
+    const pressed = (i: number) => {
+      const b = pad?.buttons[i];
+      return !!b && (b.pressed || (b.value ?? 0) > 0.5);
+    };
+    const any = (ids: number[]) => ids.some(pressed);
+    let x = 0;
+    let y = 0;
+    if (pad) {
+      const ax = pad.axes[0] ?? 0;
+      const ay = pad.axes[1] ?? 0;
+      x = Math.abs(ax) > STICK_DEADZONE ? ax : 0;
+      y = Math.abs(ay) > STICK_DEADZONE ? -ay : 0;
+      if (pressed(PAD_DPAD.left)) x = -1;
+      if (pressed(PAD_DPAD.right)) x = 1;
+      if (pressed(PAD_DPAD.up)) y = 1;
+      if (pressed(PAD_DPAD.down)) y = -1;
+    }
+    const start = pressed(PAD_START);
+    if (start && !prev.start) this.onPause?.();
+    const next = {
+      x,
+      y,
+      fire: any(PAD_BUTTONS.fire),
+      plasma: any(PAD_BUTTONS.plasma),
+      dash: any(PAD_BUTTONS.dash),
+      special: any(PAD_BUTTONS.special),
+      start,
+    };
+    const changed =
+      next.x !== prev.x || next.y !== prev.y || next.fire !== prev.fire || next.plasma !== prev.plasma ||
+      next.dash !== prev.dash || next.special !== prev.special;
+    Object.assign(this.pad, next);
+    if (changed) this.refresh();
   }
 
   private handleKeyDown = (event: KeyboardEvent): void => {
@@ -112,9 +176,16 @@ export class InputManager {
   };
 
   private refresh(): void {
-    let x = this.axisX;
-    let y = this.axisY;
+    const usePad = this.enabled;
+    let x = this.axisX + (usePad ? this.pad.x : 0);
+    let y = this.axisY + (usePad ? this.pad.y : 0);
     const pressed: Record<VirtualButton, boolean> = { ...this.virtual };
+    if (usePad) {
+      pressed.fire ||= this.pad.fire;
+      pressed.plasma ||= this.pad.plasma;
+      pressed.dash ||= this.pad.dash;
+      pressed.special ||= this.pad.special;
+    }
     for (const code of this.keys) {
       const move = MOVE_KEYS[code];
       if (move) {

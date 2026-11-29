@@ -1,0 +1,238 @@
+# Launch checklist
+
+Audit date: 2026-11-28, branch `improvements-deep-dive`. Covers security, production readiness, performance, accessibility and mobile. Each item names the file to change and how to check it.
+
+**Current state (after the P0 fixes on 2026-11-28):** lint, typecheck, 116 unit tests, production build and 14 Playwright tests pass. `pnpm audit --prod` finds no known vulnerabilities. No secrets are tracked or in git history. The checklist below lists what still stands between this branch and a public launch.
+
+Priorities:
+
+- **P0, blocker:** do before the site is public.
+- **P1, launch:** do before announcing it (sharing on social, Show HN, etc.).
+- **P2, after launch:** do in the first weeks.
+
+---
+
+## P0: Blockers
+
+### Code and release state
+
+- [ ] **Commit the work.** About 50 changed files on `improvements-deep-dive` are uncommitted.
+- [ ] **Sync with `origin/main`.** It has one commit that is not here (`4f9884c`, a README change). Rebase onto it and expect a small README conflict.
+- [ ] **Open a PR, let CI pass, merge to `main`.** Deploy only from `main`.
+
+### Crashes
+
+- [x] **Bad URLs give a 500.** *Fixed: `normalizeRouteUsername` in `src/lib/github/validation.ts`.* `/play/%E0` throws `URIError: URI malformed`, and the social image route returns HTTP 500.
+  - Fix: wrap `decodeURIComponent` in try/catch and treat failure as an invalid name. Locations: `src/app/play/[username]/page.tsx:9`, `:28` and `src/app/play/[username]/opengraph-image.tsx:51`.
+  - Check: add a unit test, and an e2e test that `/play/%E0` shows the "Unknown pilot" page. *Done: `src/tests/launch.test.ts`, `e2e/launch.spec.ts`.*
+  - Known limit: a path with raw invalid bytes (`/play/%E0` sent literally, rather than `/play/%25E0` as a browser sends it) fails inside Next's router before any app code and returns a bare 500. Only hand-crafted requests do this; catching it would need a `proxy.ts` on every `/play` request, which isn't worth the cost.
+- [x] **No WebGL means a blank error page.** *Fixed: `src/components/game/webgl.ts`, `CanvasBoundary.tsx`, `src/components/ui/WebGLRequired.tsx`.* Verified with WebGL disabled: both `/` and `/demo` show only "This page couldn't load". On the landing page this also removes the username form.
+  - Fix:
+    - Detect WebGL (`getContext("webgl2") || getContext("webgl")`) before mounting the canvas.
+    - Wrap `GameCanvas` in an error boundary. The landing page falls back to `PreviewPoster`; `/play` and `/demo` show a "WebGL is required. Try another browser or turn on hardware acceleration" panel with a link back.
+    - Files: `src/components/game/GameCanvas.tsx`, `src/components/landing/GamePreview.tsx`, `src/components/game/GameClient.tsx`.
+  - Check: add an e2e test with `--disable-webgl` asserting the username form still works and the fallback panel appears. *Done: `e2e/no-webgl.spec.ts`.*
+- [x] **Add app-level error pages:** `src/app/error.tsx` (client, with "Try again" and "Play the demo"), `src/app/global-error.tsx`, `src/app/not-found.tsx`. Today a 404 is the default unstyled page.
+
+### GitHub token quota and cost
+
+Every unseen username costs one GitHub GraphQL call. The token has about 5,000 points per hour, and when it runs out, live mode breaks for everyone.
+
+- [x] **Cache the social image.** *Fixed: real calendars are cached 1 day at the CDN (7 days stale-while-revalidate); placeholders after a GitHub failure 5 minutes.* `/play/<name>/opengraph-image` is dynamic, sends `max-age=0`, has no rate limit, and calls GitHub directly. Every crawler or link-unfurl hit runs a function, renders an image and may spend quota.
+  - Fix: pass `headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" }` to `ImageResponse`, or cache the data fetch with `"use cache"` + `cacheLife("hours")`. Read `node_modules/next/dist/docs/` for both first; this Next version differs from older ones.
+  - Also make sure a placeholder image shown during a GitHub outage is cached briefly (minutes), not for a day.
+- [ ] **Add rate limits at the edge.** *(Your step: Vercel dashboard → Firewall.)* The in-memory limiter (`src/lib/github/rateLimit.ts`) is per server instance, so on Vercel it is best-effort. Add Vercel Firewall rate-limit rules for `/api/github/*` and `/play/*/opengraph-image`, for example 30 requests per minute per IP.
+- [x] **Cache "user not found" briefly** *(fixed: in memory and at the CDN, 5 minutes)* (about 5 minutes) in `src/lib/github/contributions.ts`, so bots probing random names don't spend a call each time.
+
+### Photosensitivity (WCAG 2.3.1, three flashes)
+
+- [x] **Boss hit flash.** *Fixed: a brightness bump in the boss's own colours, at most 3 per second, off with reduced effects.* Every hit turns all 12 boss blocks pure white for 0.1 s (`src/components/game/Boss.tsx:95,108-109`). The laser fires every 0.14 s, so sustained fire flashes a large area of the screen at about 7 Hz, amplified by bloom. No setting turns it off.
+  - Fix: replace the white swap with a small brightness bump (emissive +0.3) or an outline, rate-limited to 3 Hz or less. With reduced effects on, no flash at all.
+- [x] **Dive warning strobe.** *Fixed: steady highlight.* `Math.floor(e.timer * 20) % 2` flashes the diving ship at 10 Hz (`src/components/game/EnemyFleet.tsx:87`).
+  - Fix: use a steady highlight plus a small scale-up, or flash at 3 Hz or less.
+- [x] **Other strobes.** *Fixed: shared limits in `src/components/game/flash.ts`.* Player invulnerability blink is 9 Hz (`PlayerShip.tsx:30`), the boss beam warning is 5 Hz (`Boss.tsx:127`), and the enemy hit flash (`EnemyFleet.tsx:84,90`). Slow each to 3 Hz or less and make them steady when reduced effects is on.
+- [x] **Follow the OS setting.** Default `reducedEffects` to the OS `prefers-reduced-motion` setting on first visit (`src/stores/settingsStore.ts:30`; it is `false` today).
+
+---
+
+## P1: Before announcing
+
+### Security headers
+
+- [ ] **Add `headers()` in `next.config.ts`.** Ship the CSP as `Content-Security-Policy-Report-Only` first, check the console on `/`, `/demo`, `/play/<you>` and the share flow, then switch it to enforcing.
+
+```ts
+const isDev = process.env.NODE_ENV !== "production";
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://avatars.githubusercontent.com",
+  "font-src 'self'",
+  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+  "media-src 'self' blob: data:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
+
+// in nextConfig:
+async headers() {
+  return [{
+    source: "/:path*",
+    headers: [
+      { key: "Content-Security-Policy", value: csp },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+      { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+    ],
+  }];
+},
+poweredByHeader: false,
+```
+
+Nonce-based CSP would make every page dynamic and break the static shells from Cache Components, so `'unsafe-inline'` is the practical choice here.
+
+- [ ] **Tighten the avatar check.** It is `endsWith("githubusercontent.com")`; use `host === "avatars.githubusercontent.com"`. Also restrict `avatarUrl` in the client schema (`src/lib/github/validation.ts:77`) to `https:`.
+- [ ] **Validate persisted settings.** Settings loaded from localStorage are cast without checks (`src/stores/settingsStore.ts:44`). Clamp `volume`, and check `difficulty`, `quality` and `autoFire` against their allowed values.
+- [ ] **Keep the test flag out of production.** Confirm `NEXT_PUBLIC_E2E` is **not** set in Vercel; it exposes the debug handle.
+
+### SEO and sharing
+
+- [ ] **Root social image.** The landing page has no `og:*` or `twitter:*` tags, and `/opengraph-image` returns 404. Add `src/app/opengraph-image.tsx` (static) and `openGraph` / `twitter: { card: "summary_large_image" }` in the root metadata (`src/app/layout.tsx`). This is the most-shared URL.
+- [ ] **Search engine files:**
+  - `src/app/robots.ts`: allow `/` and `/demo`, disallow `/api/`.
+  - `src/app/sitemap.ts`: list `/` and `/demo`.
+  - `src/app/manifest.ts`: add a web app manifest.
+- [ ] **Icons.** Replace the default create-next-app `favicon.ico`, and add `src/app/icon.svg` (or `.png`) and `apple-icon.png`.
+- [ ] **Canonical URLs.** Set `alternates: { canonical: "/" }` in the root metadata and per route.
+- [ ] **Real 404 for invalid names.** `/play/a--b` returns 200 with "Unknown pilot". Call `notFound()` for invalid names so crawlers don't index soft 404s.
+
+### Branding and legal
+
+- [ ] **Don't use "GitHub" in the product name.** The landing heading reads "GitHub Space Shooter" (`src/components/landing/Hero.tsx:26-27`). GitHub's trademark policy doesn't allow "GitHub" in a product name. Use "GitArcade: Space Shooter" and use GitHub only descriptively ("built from your GitHub contribution graph"). The "not affiliated" footer is good; keep it.
+- [ ] **Decide on the name "GitArcade".** "Git" is a trademark of the Software Freedom Conservancy, whose policy limits "Git" in product names. Run a quick trademark and domain search and decide: keep it, ask the Conservancy, or rename before buying a domain. Renaming is much cheaper now than after launch.
+- [ ] **Privacy note.** Add a short `/privacy` page or footer note. It should say:
+  - No accounts, no cookies, no analytics (update if analytics are added).
+  - Settings and personal bests are stored only in this browser's localStorage.
+  - Only public GitHub profile data is fetched, server-side, and cached for up to 1 hour.
+  - The host (Vercel) keeps standard request logs, which include IP addresses.
+- [ ] **Fix THIRD_PARTY_NOTICES.md.** Remove Drei (line 38; no longer a dependency). Add the Orbitron and Geist Mono fonts (SIL OFL 1.1) and postprocessing (MIT).
+- [ ] **LICENSE holder.** Optionally replace "GitArcade contributors" with your legal name.
+
+### Accessibility and mobile
+
+- [ ] **Focus in dialogs.** The pause and result dialogs don't trap focus: Tab escapes to the HUD behind them (`src/components/ui/PauseMenu.tsx:81`, `src/components/ui/ResultScreen.tsx:171`). Use native `<dialog>` with `showModal()`, or set `inert` on everything else.
+- [ ] **Escape in settings.** Escape doesn't resume while a select or checkbox in the pause menu has focus (`src/game/core/InputManager.ts:104-109`). Let Escape through for those elements.
+- [ ] **Focus "Skip intro"** after Launch (`src/components/ui/Briefing.tsx:40`). Today focus falls to `<body>`.
+- [ ] **Briefing in landscape phones.** At 640×360 the briefing is cut off at the top and can't be scrolled. Add `max-h-[calc(100dvh-1rem)] overflow-y-auto` and a compact layout for heights under 480 px.
+- [ ] **Touch targets of at least 44 px:**
+  - the touch Pause button is 35×36 (`src/components/ui/GameHUD.tsx:135`);
+  - pause-menu rows are 32 px;
+  - checkboxes are 20 px;
+  - the volume slider thumb is 16 px.
+- [ ] **Sound controls.** Add a mute button (and an M key) to the HUD and briefing; today mute is only in the pause menu.
+- [ ] **iOS audio after a call.** After a call or Siri, iOS leaves audio "interrupted" and the game stays silent. Resume whenever the state isn't `"running"` (`src/lib/audio/AudioManager.ts:76-78`).
+- [ ] **Share-card download.** Delay `URL.revokeObjectURL` by about 1 s (`src/components/ui/ResultScreen.tsx:46-48`); Safari and Firefox can cancel the download.
+
+### Performance
+
+- [ ] **Graphics context lost.** Mobile Safari can drop the WebGL context when the app is backgrounded. Listen for `webglcontextlost`/`webglcontextrestored` in `GameCanvas` `onCreated`: pause and show "Graphics reset, tap to continue", and remount the canvas on restore.
+- [ ] **Stop rendering when nothing moves.**
+  - Landing preview: render only while visible; keep the observer attached and set `frameloop` to `"never"` when off-screen or under reduced motion (`src/components/landing/GamePreview.tsx:46,67`).
+  - Game: use `frameloop="demand"` while paused or on the result screen.
+- [ ] **Automatic quality step-down.** "Auto" picks quality once from device hints, so an integrated-GPU laptop gets bloom at 2× pixel ratio. Watch frame time: if it stays above about 20 ms for 2 s, lower the pixel ratio to 1, then turn bloom off. Remember the result.
+- [ ] **Antialias with bloom.** Antialias is on with bloom, but `EffectComposer multisampling={0}` throws the MSAA away (`src/components/game/GameScene.tsx:68`, `src/components/game/GameCanvas.tsx:41`). Set `antialias: false` when bloom is on, or give the composer `multisampling={4}`. Also use `powerPreference: "default"` for the landing preview.
+- [ ] **Smaller first load on /play.** It loads 343 KB gzipped up front; the landing page loads 226 KB.
+  - `src/components/game/TagLayer.ts:2` imports three's `Vector3`, which pulls the three core into the first load. Move `shortDate` into a plain util and keep `three` out of the HUD path.
+  - Start `import("./GameCanvas")` on mount so it downloads during the GitHub fetch.
+  - On the landing page, create the engine inside the lazily loaded preview module, and replace zod in `UsernameInput` with the plain regex.
+
+### Deployment (Vercel)
+
+- [ ] **Create the GitHub token.** Use a fine-grained token with no extra permissions (public data only), ideally from a separate bot account so its quota is separate from yours. Note its expiry date in your calendar.
+- [ ] **Create the Vercel project** from `madhukoseke/gitarcade-space-shooter`. Framework: Next.js. Install command: `pnpm install --frozen-lockfile`.
+- [ ] **Pin Node.** Add `"engines": { "node": "22.x" }` and a `.nvmrc` containing `22`, and bump `@types/node` to `^22` to match CI.
+- [ ] **Set environment variables:**
+  - `GITHUB_TOKEN` in Production, and in Preview only if previews need live data. Never prefix it with `NEXT_PUBLIC_`.
+  - `NEXT_PUBLIC_SITE_URL` set to the final `https://` domain.
+- [ ] **Domain.** Add it in Vercel, set DNS and check HTTPS. Add HSTS `preload` only once the domain is final.
+- [ ] **Firewall rules.** Add the rate limits from P0 in Vercel Firewall.
+- [ ] **Branch protection on `main`:** require the CI check and no force-push. Only the Vercel production deploy runs from `main`.
+- [ ] **Alert when the token is missing or revoked.** Add `src/instrumentation.ts` that logs an error at startup when `VERCEL_ENV === "production"` and `GITHUB_TOKEN` is unset. Watch for `[github] NO_TOKEN` in logs; a revoked token maps to that code too.
+
+### Observability
+
+- [ ] **Error reporting.** Add server errors via `onRequestError` in `src/instrumentation.ts`, and client errors with Sentry or similar. WebGL crashes on unusual devices only show up this way.
+- [ ] **Analytics (optional).** `@vercel/analytics` and `@vercel/speed-insights` are cookieless; if added, mention them in the privacy note.
+- [ ] **API logs.** Log one structured line per API request: username, status, latency, cache hit or miss.
+
+---
+
+## Launch-day runbook
+
+1. Merge to `main` and wait for CI to pass.
+2. Vercel production deploy finishes, then run the smoke test below on the production URL.
+3. Announce only after the smoke test passes.
+
+### Production smoke test
+
+- [ ] `/` loads. The preview runs, and you can enter a username.
+- [ ] `/play/<your-username>` loads real data (no "SIMULATED" badge) and the game plays to the result screen.
+- [ ] `/play/<your-username>?debug=1` on a real laptop and a real phone: write down FPS and p95 frame time. There should be no hitch at the boss entrance or the first hit.
+- [ ] `/demo` works with no network calls to `/api`.
+- [ ] Unknown user, an invalid name like `a--b`, and `/play/%E0` all show friendly pages with no 500s.
+- [ ] Response headers: `curl -I https://<domain>/` shows CSP, `X-Frame-Options` and HSTS.
+- [ ] `curl -I "https://<domain>/api/github/contributions?username=<you>"` shows `s-maxage=3600`, and the second call is a CDN hit (`x-vercel-cache: HIT`).
+- [ ] The social image renders on [opengraph.xyz](https://www.opengraph.xyz) (or the X, LinkedIn and Slack previews) for both `/` and `/play/<you>`.
+- [ ] The Share button on the result screen copies text with the production URL, and Download saves a PNG on iOS Safari, Android Chrome and desktop Firefox.
+- [ ] Gamepad works on one controller, if you have one.
+- [ ] Browsers: Chrome, Safari (macOS and iOS), Firefox and Android Chrome. Also open one browser with hardware acceleration off and check that the fallback panel appears.
+
+### Rollback
+
+- Vercel → Deployments → previous production deploy → **Promote to Production** (instant).
+- If the token is being drained, rotate `GITHUB_TOKEN` in Vercel and redeploy. Live mode shows the "not configured" screen with a demo link until it is back.
+
+---
+
+## P2: After launch
+
+- [ ] **Shared cache and limiter.** If traffic grows, add an Upstash/Redis rate limiter with a global ceiling on GitHub calls, and a shared `"use cache"` around `getContributions`.
+- [ ] **Smaller preview chunk.** Mount the landing preview only on user intent when `navigator.connection.saveData` is set.
+- [ ] **Fewer per-frame allocations:**
+  - drive the joystick knob through a ref instead of React state (`src/components/ui/TouchControls.tsx:21`);
+  - replace the `forEach` closures in render loops with `for` loops.
+- [ ] **Orientation change.** Pause on orientation change mid-run, or rebuild the arena on restart.
+- [ ] **Hidden tab during countdown.** Hold the READY countdown while the tab is hidden, and pause on window blur.
+- [ ] **Dispose boss materials** on unmount (`src/components/game/Boss.tsx:51-65`).
+- [ ] **Keyboard on difficulty picker.** Add arrow-key support (or use native radio inputs) on the difficulty picker.
+- [ ] **Control borders.** Raise border contrast on inputs and controls to 3:1 (`--line` is 1.39:1 today), and use at least 11–12 px text for labels.
+- [ ] **Rate-limit message.** Pass GitHub's rate-limit reset time through to the "rate limited" message.
+- [ ] **Private contributions.** Add an FAQ line: private contributions count only if "Include private contributions" is on in the user's GitHub profile.
+- [ ] **Phase 4 features:** year picker, music, boss variants.
+
+## Already in good shape
+
+- **Token and requests:**
+  - The token is server-only, never logged and not in git history.
+  - GraphQL uses variables, not string building.
+  - The only outbound host is fixed, so there is no SSRF.
+  - Responses are validated with zod, with an 8 s timeout.
+- **Error responses:** fixed messages, no upstream details, `no-store`.
+- **API caching:** `s-maxage=3600, stale-while-revalidate=600`, so a username costs at most about one GitHub call per hour per region.
+- **Unsafe HTML:** no `dangerouslySetInnerHTML`; no cross-origin images drawn on the share canvas.
+- **Fonts and lazy loading:** fonts are self-hosted with `next/font`; three.js loads lazily on the landing page; three.js and r3f clean up the GPU context on unmount.
+- **Mobile basics:**
+  - safe-area padding;
+  - `touch-action: none` and no overscroll on the game page;
+  - pinch-zoom kept on the landing page;
+  - no horizontal scroll at 360 px.
+- **Screen readers:** the canvas has a label, banners are announced, the result screen uses a definition list, and text contrast is above 7:1.
+- **Engine pools:** fixed-size; the game pauses and suspends audio when the tab is hidden.
+- **Dependencies:** `pnpm audit --prod` is clean and the lockfile is committed.

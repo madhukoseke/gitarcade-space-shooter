@@ -6,7 +6,9 @@ import { ControlsList } from "./ControlsList";
 
 /** Audio and effects preferences. Persisted in localStorage. */
 export function SettingsControls() {
-  const { muted, volume, reducedEffects, quality, setMuted, setVolume, setReducedEffects, setQuality } = useSettingsStore();
+  const {
+    muted, volume, reducedEffects, quality, autoFire, setMuted, setVolume, setReducedEffects, setQuality, setAutoFire,
+  } = useSettingsStore();
   return (
     <div className="grid gap-3 text-left text-xs">
       <label className="flex items-center justify-between gap-4">
@@ -46,6 +48,21 @@ export function SettingsControls() {
           <option value="auto">Auto</option>
           <option value="high">High</option>
           <option value="low">Low</option>
+        </select>
+      </label>
+      <label className="flex min-h-8 items-center justify-between gap-4">
+        <span>
+          Auto-fire
+          <span className="block text-[10px] text-muted">Fires the laser whenever an enemy is lined up</span>
+        </span>
+        <select
+          value={autoFire}
+          onChange={(e) => setAutoFire(e.target.value as "auto" | "on" | "off")}
+          className="rounded border border-line bg-black/60 px-2 py-1 text-text"
+        >
+          <option value="auto">Auto (touch only)</option>
+          <option value="on">On</option>
+          <option value="off">Off</option>
         </select>
       </label>
     </div>

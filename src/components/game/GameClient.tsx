@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { CONFIG } from "@/game/core/GameConfig";
@@ -8,13 +8,15 @@ import { GameEngine } from "@/game/core/GameEngine";
 import { InputManager } from "@/game/core/InputManager";
 import { arenaForAspect, generateWorld } from "@/game/generation/SectorGenerator";
 import type { ContributionProfile } from "@/game/types/ContributionTypes";
-import type { GameEvent } from "@/game/types/GameTypes";
+import { createInput, type DifficultyMode } from "@/game/types/GameTypes";
 import { audio } from "@/lib/audio/AudioManager";
 import { createDemoProfile } from "@/lib/github/demo";
 import { API_ERRORS } from "@/lib/github/errors";
 import { profileSchema } from "@/lib/github/validation";
 import { useGameStore, type LoadError } from "@/stores/gameStore";
-import { resolveQuality, useSettingsStore } from "@/stores/settingsStore";
+import { resolveAutoFire, resolveQuality, useSettingsStore } from "@/stores/settingsStore";
+import { DebugOverlay } from "@/components/ui/DebugOverlay";
+import { KillTags } from "@/components/ui/KillTags";
 import { Briefing } from "@/components/ui/Briefing";
 import { GameHUD } from "@/components/ui/GameHUD";
 import { LoadErrorScreen, LoadingScreen } from "@/components/ui/LoadingScreen";
@@ -23,11 +25,15 @@ import { ReadyOverlay } from "@/components/ui/ReadyOverlay";
 import { GameOver, VictoryScreen } from "@/components/ui/ResultScreen";
 import { TouchControls } from "@/components/ui/TouchControls";
 import { useMediaQuery } from "@/components/ui/useMediaQuery";
+import { WebGLRequired } from "@/components/ui/WebGLRequired";
+import { CanvasBoundary } from "./CanvasBoundary";
+import { DebugStats } from "./DebugStats";
 import type { SimulationMode } from "./GameContext";
+import { TagLayer } from "./TagLayer";
+import { useEngineEvents } from "./useEngineEvents";
+import { useWebGLSupport } from "./webgl";
 
 const GameCanvas = dynamic(() => import("./GameCanvas"), { ssr: false });
-
-const pad2 = (n: number) => String(n).padStart(2, "0");
 
 class LoadFailure extends Error {
   constructor(readonly detail: LoadError) {
@@ -63,6 +69,12 @@ function simulationMode(): SimulationMode {
   return "frozen";
 }
 
+/** `?debug=1` turns on the performance overlay. Read once on the client. */
+function debugRequested(): boolean {
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("debug") === "1";
+}
+
 interface GameClientProps {
   username: string;
   demo?: boolean;
@@ -75,14 +87,20 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
   const profile = useGameStore((s) => s.profile);
   const error = useGameStore((s) => s.error);
   const result = useGameStore((s) => s.result);
+  const best = useGameStore((s) => s.best);
   const introStage = useGameStore((s) => s.introStage);
   const stormReady = useGameStore((s) => (s.hud?.energy ?? 0) >= 100);
   const qualitySetting = useSettingsStore((s) => s.quality);
   const reducedEffects = useSettingsStore((s) => s.reducedEffects);
+  const difficulty = useSettingsStore((s) => s.difficulty);
+  const autoFireSetting = useSettingsStore((s) => s.autoFire);
   const touch = useMediaQuery("(pointer: coarse)");
   const [engine, setEngine] = useState<GameEngine | null>(null);
   const input = useMemo(() => new InputManager(), []);
+  const tags = useMemo(() => new TagLayer(), []);
+  const [debug] = useState(() => (debugRequested() ? new DebugStats() : undefined));
   const quality = useMemo(() => resolveQuality(qualitySetting), [qualitySetting]);
+  const autoFire = resolveAutoFire(autoFireSetting, touch);
 
   // Load contribution data, generate the world, create the engine.
   useEffect(() => {
@@ -103,6 +121,7 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
           arena,
           seed: world.seed,
           particleCap: resolveQuality(useSettingsStore.getState().quality) === "high" ? CONFIG.pools.particles : 260,
+          mode: useSettingsStore.getState().difficulty,
         });
         created.setFleetReveal(0);
         setEngine(created);
@@ -130,87 +149,37 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
     }
   }, []);
 
-  // Wire engine events to audio, banners and phase changes; sync the HUD at 10 Hz.
+  useEngineEvents(engine, profile?.username, tags);
+
+  // Hit-stop is a screen-freeze effect, so reduced effects turns it off.
   useEffect(() => {
-    if (!engine) return;
-    const store = useGameStore.getState;
-    const handle = (event: GameEvent) => {
-      switch (event.type) {
-        case "laser": audio.play("laser"); break;
-        case "plasma": audio.play("plasma"); break;
-        case "plasmaBurst": audio.play("explosion"); break;
-        case "enemyHit": audio.play("hit"); break;
-        case "enemyDown":
-          audio.play(event.label === "elite" || event.label === "armored" ? "bigExplosion" : "explosion");
-          break;
-        case "playerHit":
-          audio.play("playerHit");
-          store().markDamage();
-          break;
-        case "shieldHit": audio.play("shield"); break;
-        case "lifeLost":
-          store().showBanner("Ship destroyed", `${event.value ?? 0} ${event.value === 1 ? "life" : "lives"} left`, "warn");
-          break;
-        case "powerUp": {
-          audio.play("powerUp");
-          const names: Record<string, string> = { rapid: "Rapid fire", shield: "Shield recharged", double: "Double laser" };
-          store().showBanner(names[event.label ?? ""] ?? "Power-up", undefined, "good");
-          break;
-        }
-        case "dash": audio.play("dash"); break;
-        case "codeStorm": audio.play("storm"); break;
-        case "sectorStart": {
-          const index = event.value ?? 0;
-          if (index === 0) break;
-          const sector = engine.sectors[index];
-          store().showBanner(
-            `Sector ${pad2(index + 1)}`,
-            sector.synthetic ? "No activity · generated patrol" : `${sector.startDate} → ${sector.endDate}`,
-          );
-          break;
-        }
-        case "sectorClear":
-          audio.play("sectorClear");
-          store().showBanner("Sector clear", `+${CONFIG.score.sectorClear.toLocaleString("en-US")}`, "good");
-          break;
-        case "bossWarning":
-          audio.play("bossWarning");
-          store().showBanner("Warning", "Merge Conflict detected", "warn");
-          break;
-        case "bossAppear": audio.play("bossAppear"); break;
-        case "bossPhase":
-          audio.play("bossAppear");
-          store().showBanner(`Phase ${event.value}`, event.value === 2 ? "Sweeping lasers" : "Drones inbound", "warn");
-          break;
-        case "beamWarn": audio.play("ready"); break;
-        case "beamFire": audio.play("beam"); break;
-        case "bossDown": audio.play("bigExplosion"); break;
-        case "victory":
-          audio.play("victory");
-          store().setResult(engine.result());
-          store().setPhase("VICTORY");
-          break;
-        case "gameOver":
-          audio.play("gameOver");
-          store().setResult(engine.result());
-          store().setPhase("GAME_OVER");
-          break;
-        default:
-          break;
-      }
+    engine?.setHitStopEnabled(!reducedEffects);
+  }, [engine, reducedEffects]);
+
+  // Gamepads have no events for button state, so poll while one is connected.
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      input.pollGamepad();
+      raf = window.requestAnimationFrame(tick);
     };
-    const unsubscribe = engine.on(handle);
-    const hudTimer = window.setInterval(() => store().setHud(engine.hud()), 100);
-    // Debug handle for automated tests: dev builds, or production builds made with NEXT_PUBLIC_E2E=1.
-    if (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_E2E === "1") {
-      (window as unknown as { __GITARCADE__?: unknown }).__GITARCADE__ = { engine, store: useGameStore };
-    }
+    const start = () => {
+      if (!raf) raf = window.requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      if (navigator.getGamepads?.().some((p) => p?.connected)) return;
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    if (navigator.getGamepads?.().some((p) => p?.connected)) start();
+    window.addEventListener("gamepadconnected", start);
+    window.addEventListener("gamepaddisconnected", stop);
     return () => {
-      unsubscribe();
-      window.clearInterval(hudTimer);
-      delete (window as unknown as { __GITARCADE__?: unknown }).__GITARCADE__;
+      window.removeEventListener("gamepadconnected", start);
+      window.removeEventListener("gamepaddisconnected", stop);
+      window.cancelAnimationFrame(raf);
     };
-  }, [engine]);
+  }, [input]);
 
   // Keyboard input, pause on tab switch, and cleanup of listeners and audio.
   useEffect(() => {
@@ -242,7 +211,25 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
     return useSettingsStore.subscribe(apply);
   }, []);
 
-  const getInput = useCallback(() => input.state, [input]);
+  // Auto-fire: hold the trigger whenever something is lined up ahead.
+  const merged = useRef(createInput());
+  const getInput = useCallback(() => {
+    if (!autoFire || !engine) return input.state;
+    const out = merged.current;
+    Object.assign(out, input.state);
+    out.fire = input.state.fire || engine.hasTargetAhead();
+    return out;
+  }, [autoFire, engine, input]);
+
+  const changeDifficulty = useCallback(
+    (mode: DifficultyMode) => {
+      useSettingsStore.getState().setDifficulty(mode);
+      if (!engine || engine.mode === mode) return;
+      engine.setMode(mode);
+      useGameStore.getState().setHud(engine.hud());
+    },
+    [engine],
+  );
 
   const launch = useCallback(() => {
     audio.init();
@@ -264,11 +251,19 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
     engine.reset();
     engine.setFleetReveal(1);
     input.clear();
+    tags.clear();
     const store = useGameStore.getState();
     store.setResult(null);
     store.setHud(engine.hud());
     store.setPhase("READY");
-  }, [engine, input]);
+  }, [engine, input, tags]);
+
+  const webgl = useWebGLSupport();
+  const [canvasFailed, setCanvasFailed] = useState(false);
+  const onCanvasFail = useCallback(() => {
+    setCanvasFailed(true);
+    audio.suspend();
+  }, []);
 
   const quit = useCallback(() => {
     router.push("/");
@@ -276,10 +271,20 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
 
   const showHud = profile && engine && (phase === "READY" || phase === "PLAYING" || phase === "PAUSED");
 
+  // Without WebGL there is nothing to play; say so instead of crashing the page.
+  if (!webgl || canvasFailed) {
+    return (
+      <main className="game-root" data-phase={phase} data-testid="game-root">
+        <WebGLRequired />
+      </main>
+    );
+  }
+
   return (
     <main className="game-root" data-phase={phase} data-testid="game-root">
       {engine && profile ? (
         <div className="absolute inset-0">
+          <CanvasBoundary onFail={onCanvasFail}>
           <GameCanvas
             engine={engine}
             getInput={getInput}
@@ -288,9 +293,14 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
             reducedEffects={reducedEffects}
             weeks={profile.calendar.weeks}
             label={`Space shooter battlefield for ${profile.username}`}
+            tags={tags}
+            debug={debug}
           />
+          </CanvasBoundary>
         </div>
       ) : null}
+      {engine ? <KillTags tags={tags} /> : null}
+      {debug && engine ? <DebugOverlay stats={debug} /> : null}
 
       {phase === "LOADING_GITHUB" || phase === "GENERATING_WORLD" ? (
         <LoadingScreen username={username} generating={phase === "GENERATING_WORLD"} />
@@ -303,6 +313,10 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
           sectorCount={engine.sectors.length}
           running={introStage === "running"}
           touch={touch}
+          difficulty={difficulty}
+          autoFire={autoFire}
+          peak={engine.sectors.find((s) => s.peak)?.peak ?? null}
+          onDifficulty={changeDifficulty}
           onLaunch={launch}
           onSkip={skipIntro}
         />
@@ -312,14 +326,14 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
         <GameHUD profile={profile} weeksPerSector={CONFIG.sector.weeks} reducedEffects={reducedEffects} onPause={togglePause} />
       ) : null}
       {phase === "READY" && engine ? <ReadyOverlay sectorLabel="SECTOR 01" onDone={startPlaying} /> : null}
-      {touch && engine && (phase === "PLAYING" || phase === "READY") ? <TouchControls input={input} stormReady={stormReady} /> : null}
+      {touch && engine && (phase === "PLAYING" || phase === "READY") ? <TouchControls input={input} stormReady={stormReady} autoFire={autoFire} /> : null}
 
       {phase === "PAUSED" ? <PauseMenu onResume={togglePause} onRestart={restart} onQuit={quit} /> : null}
       {phase === "GAME_OVER" && result && profile ? (
-        <GameOver username={profile.username} simulated={!!profile.simulated} result={result} onPlayAgain={restart} onQuit={quit} />
+        <GameOver profile={profile} result={result} best={best} onPlayAgain={restart} onQuit={quit} />
       ) : null}
       {phase === "VICTORY" && result && profile ? (
-        <VictoryScreen username={profile.username} simulated={!!profile.simulated} result={result} onPlayAgain={restart} onQuit={quit} />
+        <VictoryScreen profile={profile} result={result} best={best} onPlayAgain={restart} onQuit={quit} />
       ) : null}
     </main>
   );

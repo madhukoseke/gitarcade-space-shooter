@@ -75,6 +75,11 @@ export interface Enemy {
   scoreBonus: number;
   minion: boolean;
   synthetic: boolean;
+  /** ISO date of the contribution day this ship came from ("" for patrols and minions). */
+  date: string;
+  /** Contribution count for that day. */
+  count: number;
+  peak: boolean;
 }
 
 export type ProjectileKind = "laser" | "plasma" | "bullet" | "heavy";
@@ -179,6 +184,7 @@ export type GameEventType =
   | "lifeLost"
   | "powerUp"
   | "dash"
+  | "diveStart"
   | "codeStorm"
   | "sectorStart"
   | "sectorClear"
@@ -197,6 +203,12 @@ export interface GameEvent {
   y?: number;
   value?: number;
   label?: string;
+  /** enemyDown: contribution date and count of the destroyed ship, when it had one. */
+  date?: string;
+  count?: number;
+  /** enemyDown: combo multiplier applied to the points. */
+  multiplier?: number;
+  peak?: boolean;
 }
 
 export interface HudSnapshot {
@@ -233,4 +245,11 @@ export interface GameResult {
   maxCombo: number;
   rating: string;
   victory: boolean;
+  difficulty: DifficultyMode;
+  /** Dates of contribution days whose ships were destroyed. */
+  destroyedDates: string[];
+  /** Number of contribution days that became ships. */
+  activeDays: number;
 }
+
+export type DifficultyMode = "relaxed" | "normal" | "hard";

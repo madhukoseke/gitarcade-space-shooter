@@ -31,6 +31,9 @@ async function state(page: Page): Promise<DebugState> {
 
 const root = (page: Page) => page.getByTestId("game-root");
 
+/** Upper bound on draw calls per frame during normal combat (all passes). */
+const DRAW_CALL_BUDGET = 60;
+
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/github/contributions**", async (route) => {
     const username = new URL(route.request().url()).searchParams.get("username") ?? "";
@@ -158,9 +161,9 @@ test("touch layout shows on-screen controls", async ({ browser }) => {
   await page.getByRole("button", { name: "Launch" }).tap();
   await page.getByRole("button", { name: "Skip intro" }).tap();
   await expect(root(page)).toHaveAttribute("data-phase", "PLAYING");
-  await expect(page.getByRole("button", { name: "Fire laser (hold)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Fire laser/ })).toBeVisible();
   await expect(page.getByRole("application", { name: /Virtual joystick/ })).toBeVisible();
-  const fire = page.getByRole("button", { name: "Fire laser (hold)" });
+  const fire = page.getByRole("button", { name: /^Fire laser/ });
   await fire.dispatchEvent("pointerdown", { pointerId: 1 });
   await expect.poll(async () => (await state(page)).shotsFired).toBeGreaterThan(0);
   await fire.dispatchEvent("pointerup", { pointerId: 1 });
@@ -168,4 +171,83 @@ test("touch layout shows on-screen controls", async ({ browser }) => {
   await expect(page.getByRole("dialog", { name: "Paused" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
   await context.close();
+});
+
+test("result screen shows recap, personal best and a share link", async ({ page }) => {
+  await page.goto("/play/octo-tester");
+  await page.getByRole("button", { name: "Launch" }).click();
+  await page.getByRole("button", { name: "Skip intro" }).click();
+  await expect(root(page)).toHaveAttribute("data-phase", "PLAYING");
+  const kill = () =>
+    page.evaluate(() => (window as unknown as { __GITARCADE__: { engine: { debugKillPlayer(): void } } }).__GITARCADE__.engine.debugKillPlayer());
+
+  await kill();
+  await expect(page.getByRole("dialog", { name: "Game Over" })).toBeVisible();
+  await expect(page.getByTestId("calendar-recap")).toBeVisible();
+  await expect(page.getByTestId("recap-line")).toContainText(/You cleared \d+ of \d+ active days/);
+  await expect(page.getByTestId("best-line")).toContainText("New personal best");
+
+  await page.getByRole("button", { name: "Share result" }).click();
+  await page.getByRole("button", { name: "Copy text" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("/play/octo-tester");
+
+  // Second run: score 0 again, so the best line shows the gap instead.
+  await page.evaluate(() => {
+    const g = (window as unknown as { __GITARCADE__: { engine: { stats: { score: number } } } }).__GITARCADE__.engine;
+    g.stats.score = 0;
+  });
+  await page.getByRole("button", { name: "Play again" }).click();
+  await expect(root(page)).toHaveAttribute("data-phase", "PLAYING");
+  await kill();
+  await expect(page.getByTestId("best-line")).toContainText("Personal best");
+});
+
+test("difficulty choice applies to the run", async ({ page }) => {
+  await page.goto("/play/octo-tester");
+  await page.getByRole("radio", { name: /Hard/ }).click();
+  await expect(page.getByRole("radio", { name: /Hard/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Launch" }).click();
+  await page.getByRole("button", { name: "Skip intro" }).click();
+  await expect(root(page)).toHaveAttribute("data-phase", "PLAYING");
+  expect(await page.evaluate(() => (window as unknown as { __GITARCADE__: { engine: { mode: string } } }).__GITARCADE__.engine.mode)).toBe("hard");
+});
+
+test("auto-fire on touch fires without holding FIRE", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto("/demo");
+  await page.getByRole("button", { name: "Launch" }).tap();
+  await page.getByRole("button", { name: "Skip intro" }).tap();
+  await expect(root(page)).toHaveAttribute("data-phase", "PLAYING");
+  await expect(page.getByRole("button", { name: /auto-fire is on/ })).toBeVisible();
+  // Put the ship under an enemy; nothing is pressed.
+  await page.evaluate(() => {
+    const e = (window as unknown as { __GITARCADE__: { engine: { enemies: { active: boolean; x: number }[]; player: { x: number } } } }).__GITARCADE__.engine;
+    e.player.x = e.enemies.find((x) => x.active)!.x;
+  });
+  await expect.poll(async () => (await state(page)).shotsFired).toBeGreaterThan(0);
+  await context.close();
+});
+
+test("debug overlay reports frame stats within a draw-call budget", async ({ page }) => {
+  await page.goto("/demo?debug=1");
+  await page.getByRole("button", { name: "Launch" }).click();
+  await page.getByRole("button", { name: "Skip intro" }).click();
+  await expect(root(page)).toHaveAttribute("data-phase", "PLAYING");
+  const overlay = page.getByTestId("debug-overlay");
+  await expect(overlay).toContainText("draw calls");
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(1500);
+  const calls = Number(await overlay.getAttribute("data-calls"));
+  await page.keyboard.up("Space");
+  console.log(`draw calls during combat: ${calls}`);
+  expect(calls).toBeGreaterThan(0);
+  expect(calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET);
+});
+
+test("profile pages have a social preview image", async ({ request }) => {
+  const response = await request.get("/play/octo-tester/opengraph-image");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("image/png");
+  expect((await response.body()).length).toBeGreaterThan(5000);
 });

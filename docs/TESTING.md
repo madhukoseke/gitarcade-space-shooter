@@ -6,7 +6,7 @@
 pnpm test
 ```
 
-90 tests in `src/tests/`, all running in Node with no browser:
+110 tests in `src/tests/`, all running in Node with no browser:
 
 | File | Covers |
 | --- | --- |
@@ -14,6 +14,7 @@ pnpm test
 | `generation.test.ts` | Level mapping, formation layout, sectors, waves, patrols, difficulty caps, seed reproducibility |
 | `systems.test.ts` | Swept collisions, scoring and combos, rating, phase transitions |
 | `engine.test.ts` | Movement and bounds, dash, shooting, plasma, Code Storm, damage rules, lives, power-ups, determinism, fixed step, restart, an idle loss, and bot playthroughs to victory in landscape and portrait |
+| `improvements.test.ts` | Peak Day selection and fixed health, generator v2 seeds, difficulty-mode caps and damage scaling, Relaxed and Hard bot playthroughs, kill-event metadata, hit-stop, dive bullet cap, auto-fire targeting, gamepad mapping and Start edge, personal-best storage (including corrupt and blocked storage), share links |
 | `github.test.ts` | Client and route with mocked `fetch`: success, unknown user, rate limits, bad token, timeout, malformed and partial responses, empty history, caching, missing token, per-client limit, demo fallback |
 
 The playthrough tests use a simple scripted pilot (`botInput` in `helpers.ts`) that aims, sidesteps and uses the special. It is not frame-perfect, so a win shows the game can be finished without perfect play.
@@ -25,12 +26,28 @@ pnpm exec playwright install chromium   # once
 pnpm test:e2e
 ```
 
-The suite builds the app with `NEXT_PUBLIC_E2E=1`, starts it on port 3311 and runs four tests in `e2e/game.spec.ts`:
+The suite builds the app with `NEXT_PUBLIC_E2E=1`, starts it on port 3311 and runs fourteen tests. `e2e/game.spec.ts`:
 
 1. Landing page validation and the How to play dialog.
 2. Unknown user → friendly error → demo.
 3. A full session: enter a profile URL, generate, load the battlefield, start, move, fire, destroy enemies, pause and resume, restart, reach game over, share (copy text, download image), play again.
 4. Touch layout: joystick and buttons visible, fire button works, pause works, the page does not scroll.
+5. Result screen: calendar recap, "New personal best" then the gap on the next run, share text links to `/play/<user>`.
+6. Choosing Hard on the briefing applies to the run.
+7. Auto-fire on touch fires with nothing pressed.
+8. `?debug=1` shows the overlay; draw calls during combat stay within 60 (46 measured on the low preset).
+9. `/play/<user>/opengraph-image` returns a PNG.
+
+`e2e/launch.spec.ts` (launch blockers):
+
+- A malformed profile URL (`/play/%25E0`) shows "Unknown pilot", and its social image still renders.
+- Social images send CDN cache headers: one day for stable images, five minutes for a placeholder after a GitHub failure.
+- Unknown pages show the branded 404 with status 404.
+
+`e2e/no-webgl.spec.ts` runs Chromium with WebGL disabled:
+
+- The landing page keeps the static poster and the username form still works.
+- `/demo` and `/play/<user>` show "3D graphics unavailable" instead of crashing.
 
 GitHub is mocked with `page.route` (`e2e/fixtures.ts`), so the run is deterministic and needs no token.
 

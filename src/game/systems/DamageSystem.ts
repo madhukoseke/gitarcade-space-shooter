@@ -20,6 +20,7 @@ export function damagePlayer(g: GameEngine, amount: number): boolean {
   const p = g.player;
   if (!p.alive || p.invuln > 0 || g.attract || g.status !== "running") return false;
   const c = CONFIG.player;
+  amount = Math.max(1, Math.round(amount * CONFIG.difficultyModes[g.mode].damageTaken));
   g.stats.damageTaken += amount;
   reduceComboOnDamage(g.stats);
   p.shieldDelay = c.shieldRegenDelay;
@@ -37,6 +38,7 @@ export function damagePlayer(g: GameEngine, amount: number): boolean {
     p.health -= rest;
     p.hitFlash = 0.35;
     g.shake = Math.max(g.shake, 0.4);
+    g.triggerHitStop(CONFIG.hitStop.playerHit);
     g.emit({ type: "playerHit", x: p.x, y: p.y, value: rest });
     g.spawnBurst(p.x, p.y, 8, 5, 1, 0.5, 0.3, 0.14, 0.4);
   }
@@ -83,7 +85,19 @@ export function killEnemy(g: GameEngine, e: Enemy): void {
   g.spawnBurst(e.x, e.y, big ? 22 : 12, big ? 8 : 6, r, gr, b, big ? 0.2 : 0.15, big ? 0.75 : 0.55);
   g.spawnBurst(e.x, e.y, 4, 3, 1, 1, 1, 0.24, 0.25);
   g.shake = Math.max(g.shake, big ? 0.22 : 0.1);
-  g.emit({ type: "enemyDown", x: e.x, y: e.y, value: points, label: e.type });
+  if (big) g.triggerHitStop(CONFIG.hitStop.bigKill);
+  if (e.date) g.destroyedDates.add(e.date);
+  g.emit({
+    type: "enemyDown",
+    x: e.x,
+    y: e.y,
+    value: points,
+    label: e.type,
+    date: e.date || undefined,
+    count: e.date ? e.count : undefined,
+    multiplier: g.stats.multiplier,
+    peak: e.peak,
+  });
   if (!e.minion) maybeDropPowerUp(g, e);
 }
 

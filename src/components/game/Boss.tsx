@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { CONFIG } from "@/game/core/GameConfig";
+import { FLASH_DURATION, nextFlashStart } from "./flash";
 import { useGame } from "./GameContext";
 
 interface Block {
@@ -35,15 +36,17 @@ function buildBlocks(): Block[] {
 const OURS = new THREE.Color("#2ea043");
 const THEIRS = new THREE.Color("#d43f6b");
 const MARKER = new THREE.Color(3, 2.2, 0.3);
-const WHITE = new THREE.Color(3, 3, 3);
 
 /** Merge Conflict: a machine built from fragmented code blocks. */
 export function Boss() {
-  const { engine } = useGame();
+  const { engine, reducedEffects } = useGame();
+  const flashStart = useRef(-10);
   const group = useRef<THREE.Group>(null);
   const core = useRef<THREE.Mesh>(null);
   const beam = useRef<THREE.Mesh>(null);
   const beamMat = useRef<THREE.MeshBasicMaterial>(null);
+  const light = useRef<THREE.PointLight>(null);
+  const { gl, scene, camera } = useThree();
   const blockRefs = useRef<(THREE.Mesh | null)[]>([]);
   const blocks = useMemo(() => buildBlocks(), []);
   const materials = useMemo(
@@ -62,11 +65,26 @@ export function Boss() {
     [blocks],
   );
 
+  // Compile the boss materials up front so its entrance doesn't stall on shader compilation.
+  useEffect(() => {
+    const g = group.current;
+    if (!g) return;
+    g.visible = true;
+    gl.compile(scene, camera);
+    g.visible = false;
+  }, [gl, scene, camera]);
+
   useFrame(() => {
     const b = engine.boss;
     const g = group.current;
     if (!g) return;
     g.visible = b.active;
+    // The light stays in the scene at all times (intensity 0 when unused) so the
+    // number of lights, and therefore every material's shader program, never changes.
+    if (light.current) {
+      light.current.intensity = b.active ? 30 : 0;
+      light.current.position.set(b.x, b.y, 2);
+    }
     const t = performance.now() / 1000;
 
     if (b.active) {
@@ -75,7 +93,10 @@ export function Boss() {
       const dyingK = b.dying > 0 ? 1 - b.dying / CONFIG.boss.dyingTime : 0;
       // The seam opens wider in later phases, exposing the core.
       const gap = (b.phase - 1) * 0.28 + dyingK * 3;
-      const flash = b.hitFlash > 0;
+      // Hit feedback brightens the boss in its own colours; it never turns white and
+      // flashes at most three times a second however fast the player fires.
+      flashStart.current = nextFlashStart(flashStart.current, b.hitFlash > 0 && !reducedEffects, t);
+      const flash = t - flashStart.current < FLASH_DURATION;
       blocks.forEach((blk, i) => {
         const m = blockRefs.current[i];
         if (!m) return;
@@ -88,8 +109,8 @@ export function Boss() {
         m.rotation.z = dyingK * blk.phase;
         const mat = materials[i];
         if (mat instanceof THREE.MeshStandardMaterial) {
-          mat.emissive.copy(flash ? WHITE : blk.side < 0 ? OURS : THEIRS);
-          mat.emissiveIntensity = flash ? 1 : 0.55 + Math.sin(t * 3 + blk.phase) * 0.15;
+          mat.emissive.copy(blk.side < 0 ? OURS : THEIRS);
+          mat.emissiveIntensity = (flash ? 0.95 : 0.55) + Math.sin(t * 3 + blk.phase) * 0.15;
         }
       });
       if (core.current) {
@@ -105,9 +126,10 @@ export function Boss() {
         const height = engine.arena.halfH * 2 + 4;
         const warn = b.beamState === "warn";
         bm.position.set(b.beamX, b.y - height / 2, 0.02);
-        // Warning: thin blinking line. Firing: full-width beam.
+        // Warning: thin pulsing line (a smooth 2 Hz pulse, steady with reduced effects). Firing: full-width beam.
         bm.scale.set(warn ? 0.1 : CONFIG.boss.beamHalfWidth * 2, height, 1);
-        beamMat.current.opacity = warn ? 0.35 + (Math.floor(t * 10) % 2) * 0.45 : 0.85;
+        const pulse = reducedEffects ? 0.5 : 0.5 + 0.5 * Math.sin(t * Math.PI * 4);
+        beamMat.current.opacity = warn ? 0.4 + pulse * 0.35 : 0.85;
       }
     }
   });
@@ -130,8 +152,8 @@ export function Boss() {
           <icosahedronGeometry args={[1, 0]} />
           <meshBasicMaterial color={[3, 0.5, 0.9]} wireframe toneMapped={false} />
         </mesh>
-        <pointLight color="#ff4d7d" intensity={30} distance={12} position={[0, 0, 2]} />
       </group>
+      <pointLight ref={light} color="#ff4d7d" intensity={0} distance={12} />
       <mesh ref={beam} visible={false}>
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial ref={beamMat} color={[3.2, 0.5, 0.9]} transparent depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />

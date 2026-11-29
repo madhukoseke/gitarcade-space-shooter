@@ -8,6 +8,7 @@ export type SoundName =
   | "shield"
   | "powerUp"
   | "dash"
+  | "dive"
   | "storm"
   | "transform"
   | "ready"
@@ -166,6 +167,9 @@ export class AudioManager {
         break;
       case "powerUp":
         [523, 659, 784, 1047].forEach((f, i) => this.tone("square", f, f, 0.09, 0.12, i * 0.06));
+        break;
+      case "dive":
+        this.tone("triangle", 300, 900, 0.3, 0.07);
         break;
       case "dash":
         this.noise(600, 4000, 0.16, 0.14);

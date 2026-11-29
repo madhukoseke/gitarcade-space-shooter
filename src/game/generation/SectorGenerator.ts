@@ -2,12 +2,13 @@ import { CONFIG } from "../core/GameConfig";
 import type {
   AttackPattern,
   ContributionWeek,
+  PeakDay,
   PowerUpType,
   Sector,
 } from "../types/ContributionTypes";
 import type { Arena } from "../types/GameTypes";
 import { flattenCalendar } from "./ContributionParser";
-import { difficultyForSector } from "./DifficultyScaler";
+import { contributionBonus, difficultyForSector, enemyHealth } from "./DifficultyScaler";
 import { generateFormation, generatePatrol } from "./FormationGenerator";
 import { mulberry32, seedFromCalendar } from "./SeedGenerator";
 
@@ -19,6 +20,7 @@ export interface GeneratedWorld {
   sectors: Sector[];
   /** Total enemies that correspond to real contribution days. */
   contributionEnemies: number;
+  peak: PeakDay | null;
 }
 
 /**
@@ -70,8 +72,11 @@ export function generateWorld(
         !synthetic && enemies.length >= 8 && powerRoll < 0.6
           ? POWER_UPS[Math.floor((powerRoll / 0.6) * POWER_UPS.length)]
           : null,
+      peak: null,
     });
   }
+
+  markPeakDay(sectors);
 
   if (sectors.length === 0) {
     const difficulty = difficultyForSector(0);
@@ -88,10 +93,46 @@ export function generateWorld(
       attackPattern: "column",
       difficulty,
       powerUp: null,
+      peak: null,
     });
   }
 
-  return { seed, sectors, contributionEnemies };
+  return { seed, sectors, contributionEnemies, peak: sectors.find((s) => s.peak)?.peak ?? null };
+}
+
+/**
+ * Finds the single busiest contribution day (highest count, earliest date on a
+ * tie) and turns its ship into a marked elite. Its health is a fixed multiple
+ * of the elite's, never derived from the count, so heavy calendars stay fair.
+ */
+export function markPeakDay(sectors: Sector[]): PeakDay | null {
+  let best: { sector: Sector; index: number } | null = null;
+  for (const sector of sectors) {
+    sector.enemies.forEach((e, index) => {
+      if (e.synthetic || e.contributionCount <= 0) return;
+      const current = best ? best.sector.enemies[best.index] : null;
+      if (
+        !current ||
+        e.contributionCount > current.contributionCount ||
+        (e.contributionCount === current.contributionCount && e.date < current.date)
+      ) {
+        best = { sector, index };
+      }
+    });
+  }
+  if (!best) return null;
+  const { sector, index } = best as { sector: Sector; index: number };
+  const e = sector.enemies[index];
+  sector.enemies[index] = {
+    ...e,
+    type: "elite",
+    peak: true,
+    health: Math.round(enemyHealth("elite", sector.difficulty) * CONFIG.peakHealthMul),
+    scoreBonus: contributionBonus(e.contributionCount) + CONFIG.score.peakBonus,
+  };
+  const peak: PeakDay = { date: e.date, count: e.contributionCount, sectorIndex: sector.index };
+  sector.peak = peak;
+  return peak;
 }
 
 export function arenaForAspect(aspect: number): Arena {

@@ -13,6 +13,24 @@ import { PlayerShip } from "./PlayerShip";
 import { ProjectileSystem } from "./ProjectileSystem";
 import { SpaceEnvironment } from "./SpaceEnvironment";
 
+/** Samples frame time and draw calls for `?debug=1`. Runs first so it sees whole frames. */
+function PerfProbe() {
+  const { engine, debug } = useGame();
+  useFrame(({ gl }, delta) => {
+    debug?.frame(delta, gl, engine);
+  }, -2);
+  return null;
+}
+
+/** Positions floating kill labels after the camera has moved this frame. */
+function TagProjector() {
+  const { tags } = useGame();
+  useFrame(({ camera, size }, delta) => {
+    tags?.update(Math.min(delta, 0.1), camera, size.width, size.height);
+  });
+  return null;
+}
+
 /** The single place the simulation is advanced. Runs before every renderer. */
 function Simulation() {
   const { engine, getInput, mode } = useGame();
@@ -26,10 +44,11 @@ function Simulation() {
 }
 
 export function GameScene({ weeks }: { weeks?: ContributionWeek[] }) {
-  const { quality, reducedEffects } = useGame();
+  const { quality, reducedEffects, tags, debug } = useGame();
   const bloom = quality === "high" && !reducedEffects;
   return (
     <>
+      {debug ? <PerfProbe /> : null}
       <Simulation />
       <GameCamera />
       <SpaceEnvironment />
@@ -43,6 +62,7 @@ export function GameScene({ weeks }: { weeks?: ContributionWeek[] }) {
       <StormRing />
       <Boss />
       <ParticleSystem />
+      {tags ? <TagProjector /> : null}
       {weeks ? <IntroSequence weeks={weeks} /> : null}
       {bloom ? (
         <EffectComposer multisampling={0}>

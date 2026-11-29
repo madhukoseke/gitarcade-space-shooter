@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { canTransition, type GamePhase } from "@/game/core/GamePhase";
 import type { ContributionProfile } from "@/game/types/ContributionTypes";
 import type { GameResult, HudSnapshot } from "@/game/types/GameTypes";
+import type { BestOutcome } from "@/lib/progress/personalBest";
 
 export interface Banner {
   id: number;
@@ -21,6 +22,8 @@ interface GameStore {
   error: LoadError | null;
   hud: HudSnapshot | null;
   result: GameResult | null;
+  /** Personal-best comparison for the finished run. */
+  best: BestOutcome | null;
   banner: Banner | null;
   introStage: "briefing" | "running";
   /** Incremented on each player hit so the HUD can replay its damage cue. */
@@ -30,7 +33,7 @@ interface GameStore {
   setProfile: (profile: ContributionProfile | null) => void;
   setError: (error: LoadError | null) => void;
   setHud: (hud: HudSnapshot) => void;
-  setResult: (result: GameResult | null) => void;
+  setResult: (result: GameResult | null, best?: BestOutcome | null) => void;
   showBanner: (title: string, subtitle?: string, tone?: Banner["tone"]) => void;
   clearBanner: (id: number) => void;
   setIntroStage: (stage: "briefing" | "running") => void;
@@ -54,6 +57,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   error: null,
   hud: null,
   result: null,
+  best: null,
   banner: null,
   introStage: "briefing",
   damageTick: 0,
@@ -74,7 +78,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   setHud: (hud) => {
     if (!hudEqual(get().hud, hud)) set({ hud });
   },
-  setResult: (result) => set({ result }),
+  setResult: (result, best = null) => set({ result, best }),
   showBanner: (title, subtitle, tone = "info") =>
     set({ banner: { id: ++bannerId, title, subtitle, tone } }),
   clearBanner: (id) => {
@@ -89,6 +93,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       error: null,
       hud: null,
       result: null,
+      best: null,
       banner: null,
       introStage: "briefing",
       damageTick: 0,
