@@ -4,8 +4,22 @@
     {
       "name": "gitarcade-dev",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["dev", "--port", "3210"],
+      "runtimeArgs": [
+        "dev",
+        "--port",
+        "3210"
+      ],
       "port": 3210
+    },
+    {
+      "name": "gitarcade-prod",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "start",
+        "--port",
+        "3212"
+      ],
+      "port": 3212
     }
   ]
 }

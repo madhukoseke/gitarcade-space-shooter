@@ -1,38 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { GameEngine } from "@/game/core/GameEngine";
-import { generateWorld } from "@/game/generation/SectorGenerator";
-import { autopilotInput } from "@/game/systems/Autopilot";
-import { createInput } from "@/game/types/GameTypes";
-import { createDemoProfile } from "@/lib/github/demo";
 import { useMediaQuery } from "@/components/ui/useMediaQuery";
-import type { SimulationMode } from "@/components/game/GameContext";
 import { CanvasBoundary } from "@/components/game/CanvasBoundary";
+import type { Frameloop } from "@/components/game/GameCanvas";
 import { useWebGLSupport } from "@/components/game/webgl";
 
-const GameCanvas = dynamic(() => import("@/components/game/GameCanvas"), { ssr: false });
+const PreviewCanvas = dynamic(() => import("./PreviewCanvas"), { ssr: false });
 
 /**
  * Live preview: the real engine and renderer running the simulated demo
- * calendar on autopilot. Frozen when the visitor prefers reduced motion.
+ * calendar on autopilot. Frozen when the visitor prefers reduced motion, and
+ * not rendering at all while scrolled out of view.
  */
 export function GamePreview() {
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const coarse = useMediaQuery("(pointer: coarse)");
-  const engine = useMemo(() => {
-    const arena = { halfW: 13, halfH: 8, portrait: false };
-    const profile = createDemoProfile();
-    const world = generateWorld(profile.username, profile.calendar.weeks, arena);
-    return new GameEngine({ sectors: world.sectors, arena, seed: world.seed, attract: true, particleCap: 220 });
-  }, []);
-  const input = useMemo(() => createInput(), []);
-  const pilot = useRef({ targetId: "", retarget: 0 });
   const frame = useRef<HTMLDivElement>(null);
   // The WebGL bundle is the heaviest part of the landing page, so the canvas
   // mounts only once the preview is on screen and the browser is idle.
   const [mounted, setMounted] = useState(false);
+  const [visible, setVisible] = useState(false);
   // Without WebGL (or if the renderer fails) the static poster stays, and the rest of the page keeps working.
   const webgl = useWebGLSupport();
   const [failed, setFailed] = useState(false);
@@ -43,19 +32,20 @@ export function GamePreview() {
     const el = frame.current;
     if (!el) return;
     let idle = 0;
+    let scheduled = false;
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
     };
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        observer.disconnect();
-        const mount = () => setMounted(true);
-        idle = w.requestIdleCallback ? w.requestIdleCallback(mount, { timeout: 1500 }) : window.setTimeout(mount, 200);
-      },
-      { rootMargin: "200px" },
-    );
+    // Stays attached: visibility also decides whether the preview renders frames.
+    const observer = new IntersectionObserver((entries) => {
+      const onScreen = entries.some((e) => e.isIntersecting);
+      setVisible(onScreen);
+      if (!onScreen || scheduled) return;
+      scheduled = true;
+      const mount = () => setMounted(true);
+      idle = w.requestIdleCallback ? w.requestIdleCallback(mount, { timeout: 1500 }) : window.setTimeout(mount, 200);
+    });
     observer.observe(el);
     return () => {
       observer.disconnect();
@@ -64,14 +54,8 @@ export function GamePreview() {
     };
   }, []);
 
-  const getInput = useCallback(
-    (dt: number) => {
-      autopilotInput(engine, input, pilot.current, dt);
-      return input;
-    },
-    [engine, input],
-  );
-  const mode = useCallback((): SimulationMode => (reduceMotion ? "frozen" : "run"), [reduceMotion]);
+  // Reduced motion: one still frame. Off-screen: no frames at all.
+  const frameloop: Frameloop = !visible ? "never" : reduceMotion ? "demand" : "always";
 
   return (
     <figure className="mx-auto w-full max-w-xl">
@@ -83,14 +67,7 @@ export function GamePreview() {
       >
         {live ? (
           <CanvasBoundary onFail={onFail}>
-            <GameCanvas
-              engine={engine}
-              getInput={getInput}
-              mode={mode}
-              quality={coarse ? "low" : "high"}
-              reducedEffects={reduceMotion}
-              label="Game preview: an autopilot ship fighting a fleet built from simulated contribution data"
-            />
+            <PreviewCanvas quality={coarse ? "low" : "high"} reduceMotion={reduceMotion} frameloop={frameloop} />
           </CanvasBoundary>
         ) : (
           <PreviewPoster />

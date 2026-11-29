@@ -21,6 +21,32 @@ interface SettingsStore {
   setAutoFire: (autoFire: AutoFireSetting) => void;
 }
 
+export type PersistedSettings = Pick<SettingsStore, "muted" | "volume" | "reducedEffects" | "quality" | "difficulty" | "autoFire">;
+
+const QUALITIES: readonly QualitySetting[] = ["auto", "high", "low"];
+const DIFFICULTIES: readonly DifficultyMode[] = ["relaxed", "normal", "hard"];
+const AUTO_FIRE: readonly AutoFireSetting[] = ["auto", "on", "off"];
+
+const oneOf = <T extends string>(allowed: readonly T[], value: unknown): value is T =>
+  typeof value === "string" && (allowed as readonly string[]).includes(value);
+
+/**
+ * Keeps only the saved fields that have an allowed type and value; the rest fall back to defaults.
+ * Declared before the store: persist hydrates synchronously while the store is created.
+ */
+export function sanitizeSettings(raw: unknown): Partial<PersistedSettings> {
+  if (!raw || typeof raw !== "object") return {};
+  const r = raw as Record<string, unknown>;
+  const out: Partial<PersistedSettings> = {};
+  if (typeof r.muted === "boolean") out.muted = r.muted;
+  if (typeof r.reducedEffects === "boolean") out.reducedEffects = r.reducedEffects;
+  if (typeof r.volume === "number" && Number.isFinite(r.volume)) out.volume = Math.max(0, Math.min(1, r.volume));
+  if (oneOf(QUALITIES, r.quality)) out.quality = r.quality;
+  if (oneOf(DIFFICULTIES, r.difficulty)) out.difficulty = r.difficulty;
+  if (oneOf(AUTO_FIRE, r.autoFire)) out.autoFire = r.autoFire;
+  return out;
+}
+
 /** Player preferences only. Never holds tokens or any GitHub data. */
 export const useSettingsStore = create<SettingsStore>()(
   persist(
@@ -40,7 +66,13 @@ export const useSettingsStore = create<SettingsStore>()(
       setAutoFire: (autoFire) => set({ autoFire }),
     }),
     // v2 adds difficulty and autoFire; older saved settings merge with the new defaults.
-    { name: "gitarcade-settings", version: 2, migrate: (state) => state as SettingsStore },
+    // Saved values are checked field by field, so a hand-edited or corrupt entry can't break the game.
+    {
+      name: "gitarcade-settings",
+      version: 2,
+      migrate: (state) => state as SettingsStore,
+      merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),
+    },
   ),
 );
 

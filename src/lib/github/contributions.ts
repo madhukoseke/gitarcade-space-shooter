@@ -1,6 +1,7 @@
 import { calendarRange, levelFromGitHub } from "@/game/generation/ContributionParser";
 import type { ContributionProfile, ContributionWeek } from "@/game/types/ContributionTypes";
 import { fetchContributionCalendar, GitHubError, type FetchOptions, type GitHubUser } from "./client";
+import { isGitHubAvatarUrl } from "./validation";
 
 /** GitHub returns up to 53 partial weeks for a rolling year. */
 export const MAX_WEEKS = 53;
@@ -8,14 +9,8 @@ export const CACHE_TTL_MS = 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 500;
 
 function safeAvatarUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    const ok = parsed.protocol === "https:" && parsed.hostname.endsWith("githubusercontent.com");
-    return ok ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
+  if (!url || !isGitHubAvatarUrl(url)) return null;
+  return new URL(url).toString();
 }
 
 /** Converts the validated GraphQL user into the normalized shape the game uses. */

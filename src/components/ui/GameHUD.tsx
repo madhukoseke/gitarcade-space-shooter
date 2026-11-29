@@ -4,6 +4,7 @@ import { memo, useEffect } from "react";
 import type { ContributionProfile } from "@/game/types/ContributionTypes";
 import { formatScore } from "@/lib/share/resultCard";
 import { useGameStore } from "@/stores/gameStore";
+import { MuteButton } from "./MuteButton";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -132,7 +133,8 @@ export function GameHUD({ profile, weeksPerSector, reducedEffects, onPause }: Hu
               <span className="mr-2 hidden text-[10px] text-muted sm:inline">SCORE</span>
               <span className="tabular-nums">{formatScore(hud.score).padStart(7, "0")}</span>
             </p>
-            <button type="button" className="btn pointer-events-auto hidden min-h-9 px-3 py-1 pointer-coarse:inline-flex" onClick={onPause} aria-label="Pause game">
+            <MuteButton />
+            <button type="button" className="btn pointer-events-auto hidden min-h-11 min-w-11 px-3 py-1 pointer-coarse:inline-flex" onClick={onPause} aria-label="Pause game">
               II
             </button>
           </div>
@@ -198,7 +200,7 @@ export function GameHUD({ profile, weeksPerSector, reducedEffects, onPause }: Hu
             <div className="h-full bg-neon transition-[width] duration-150" style={{ width: `${hud.energy}%` }} />
           </div>
         </div>
-        <button type="button" className="btn pointer-events-auto min-h-9 px-3 py-1" onClick={onPause}>
+        <button type="button" className="btn pointer-events-auto min-h-11 px-3 py-1" onClick={onPause}>
           <kbd className="kbd">ESC</kbd> Pause
         </button>
       </div>

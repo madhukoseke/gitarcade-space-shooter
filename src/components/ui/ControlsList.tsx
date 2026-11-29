@@ -5,6 +5,7 @@ const CONTROLS: [string[], string][] = [
   [["SHIFT"], "Dash: short burst, brief invulnerability"],
   [["E"], "Code Storm: needs a full energy bar"],
   [["ESC"], "Pause"],
+  [["M"], "Mute or unmute sound"],
 ];
 
 /** Keyboard reference shown before play, in the pause menu and on the landing page. */

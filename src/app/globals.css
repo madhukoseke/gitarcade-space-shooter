@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Landscape phones and other short viewports. */
+@custom-variant short (@media (max-height: 480px));
+
 :root {
   --bg: #03050b;
   --panel: rgba(8, 14, 26, 0.86);
@@ -111,6 +114,46 @@ body {
     font-size: 0.72rem;
     text-align: center;
   }
+}
+
+/* Volume slider: 44px tall hit area, 24px thumb. */
+.range {
+  height: 44px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.range::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.range::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--green);
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  border: 2px solid #04140a;
+  background: var(--green);
+}
+.range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #04140a;
+  background: var(--green);
 }
 
 /* Game page: no scrolling, no text selection, no pull-to-refresh. */

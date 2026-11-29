@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG } from "@/game/core/GameConfig";
 import type { ContributionProfile } from "@/game/types/ContributionTypes";
-import { shortDate } from "@/components/game/TagLayer";
+import { shortDate } from "@/lib/dates";
 import type { BestOutcome } from "@/lib/progress/personalBest";
 import type { GameResult } from "@/game/types/GameTypes";
+import { useInertBackground } from "./useInertBackground";
 import { cardToBlob, drawResultCard, formatScore, formatTime, playUrl, resultText, type ShareInfo } from "@/lib/share/resultCard";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -45,7 +46,8 @@ function SharePanel({ info }: { info: ShareInfo }) {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    // Safari and Firefox can cancel the download if the URL is revoked straight away.
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setStatus("Image downloaded.");
   };
 
@@ -146,6 +148,9 @@ interface ResultProps {
 
 function ResultScreen({ profile, result, best, onPlayAgain, onQuit }: ResultProps) {
   const [sharing, setSharing] = useState(false);
+  // Keeps Tab inside the result dialog; the game view behind it is inert.
+  const overlay = useRef<HTMLDivElement>(null);
+  useInertBackground(overlay);
   const username = profile.username;
   const simulated = !!profile.simulated;
   const destroyed = useMemo(() => new Set(result.destroyedDates), [result]);
@@ -167,7 +172,7 @@ function ResultScreen({ profile, result, best, onPlayAgain, onQuit }: ResultProp
     ["Difficulty", CONFIG.difficultyModes[result.difficulty].label],
   ];
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+    <div ref={overlay} className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
       <div className="panel pop-in my-auto w-full max-w-md p-6 text-center" role="dialog" aria-modal="true" aria-labelledby="result-title">
         <h2 id="result-title" className={`display text-3xl font-black ${result.victory ? "text-neon" : "text-danger"}`}>
           {title}
