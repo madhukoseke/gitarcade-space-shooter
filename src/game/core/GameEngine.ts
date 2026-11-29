@@ -42,6 +42,8 @@ import {
 } from "../systems/ScoringSystem";
 import { updatePlayerWeapons } from "../systems/ShootingSystem";
 import { loadSector, updateSectorFlow } from "../systems/SpawnSystem";
+import { quantizeInput } from "../replay/quantize";
+import { createInput } from "../types/GameTypes";
 import { CONFIG } from "./GameConfig";
 
 export interface EngineOptions {
@@ -55,6 +57,17 @@ export interface EngineOptions {
 }
 
 type Listener = (event: GameEvent) => void;
+
+/**
+ * Receives every recorded fixed step. The engine calls `beforeStep` with the
+ * quantized input of each step that runs while the game is in progress, then
+ * `afterStep` once that step has been simulated. `reset` starts a new run.
+ */
+export interface StepRecorder {
+  beforeStep(input: InputState, hitStopEnabled: boolean): void;
+  afterStep(engine: GameEngine): void;
+  reset(): void;
+}
 
 const makeProjectile = (): Projectile => ({
   active: false, kind: "laser", x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, damage: 0, radius: 0, aoe: 0,
@@ -124,8 +137,12 @@ export class GameEngine {
   rng: Rng;
   prevDash = false;
   prevSpecial = false;
+  /** Optional replay recorder; set by the game session for runs that can be ranked. */
+  recorder: StepRecorder | null = null;
 
   private readonly seed: number;
+  /** Input after quantization; what every step (live or replayed) actually sees. */
+  private readonly qInput = createInput();
   private accumulator = 0;
   private nextParticle = 0;
   private readonly listeners = new Set<Listener>();
@@ -181,6 +198,7 @@ export class GameEngine {
     this.hitStop = 0;
     this.destroyedDates.clear();
     loadSector(this, 0, true);
+    this.recorder?.reset();
   }
 
   /** Changes difficulty and restarts the run. Generated formations are unchanged. */
@@ -189,9 +207,13 @@ export class GameEngine {
     this.reset();
   }
 
+  /**
+   * Turns hit-stop on or off. A pending freeze is dropped by the next step when
+   * disabled, so the simulation depends only on the flag at each step (which is
+   * what replays record), not on when the setting was changed.
+   */
   setHitStopEnabled(enabled: boolean): void {
     this.hitStopEnabled = enabled;
-    if (!enabled) this.hitStop = 0;
   }
 
   /** Freezes the simulation for a few fixed steps to give big hits weight. */
@@ -225,13 +247,25 @@ export class GameEngine {
   /** Advances by real elapsed time using fixed steps with a bounded catch-up. */
   update(dtReal: number, input: InputState): void {
     this.accumulator += Math.min(Math.max(dtReal, 0), 0.1);
+    quantizeInput(input, this.qInput);
     let steps = 0;
     while (this.accumulator >= CONFIG.fixedDt && steps < CONFIG.maxStepsPerFrame) {
-      this.step(CONFIG.fixedDt, input);
+      this.tick(this.qInput);
       this.accumulator -= CONFIG.fixedDt;
       steps++;
     }
     if (steps === CONFIG.maxStepsPerFrame) this.accumulator = 0;
+  }
+
+  /**
+   * One fixed step with already-quantized input, recorded when a recorder is
+   * attached. Live play goes through here via `update`; replays call it directly.
+   */
+  tick(input: InputState): void {
+    const recording = this.recorder !== null && this.status === "running";
+    if (recording) this.recorder!.beforeStep(input, this.hitStopEnabled);
+    this.step(CONFIG.fixedDt, input);
+    if (recording) this.recorder!.afterStep(this);
   }
 
   /** One fixed simulation step. */
@@ -247,8 +281,11 @@ export class GameEngine {
       return;
     }
     if (this.hitStop > 0) {
-      this.hitStop -= 1;
-      return;
+      if (this.hitStopEnabled) {
+        this.hitStop -= 1;
+        return;
+      }
+      this.hitStop = 0;
     }
     this.time += dt;
     this.stats.time += dt;

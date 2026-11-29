@@ -1,3 +1,4 @@
+import { dhypot, dsin } from "../core/dmath";
 import { CONFIG } from "../core/GameConfig";
 import type { GameEngine } from "../core/GameEngine";
 import type { Enemy } from "../types/GameTypes";
@@ -17,7 +18,7 @@ function moveHome(g: GameEngine, e: Enemy, dt: number): boolean {
   const ty = e.homeY;
   const dx = tx - e.x;
   const dy = ty - e.y;
-  const d = Math.hypot(dx, dy);
+  const d = dhypot(dx, dy);
   const step = CONFIG.formSpeed * dt;
   if (d <= step) {
     e.x = tx;
@@ -99,7 +100,7 @@ export function pickAttacker(g: GameEngine): Enemy | null {
 
 export function updateEnemies(g: GameEngine, dt: number): void {
   const swayScale = g.arena.portrait ? 0.5 : 1;
-  g.sway = Math.sin(g.time * CONFIG.swayRate) * CONFIG.swayAmplitude * swayScale;
+  g.sway = dsin(g.time * CONFIG.swayRate) * CONFIG.swayAmplitude * swayScale;
   let attackers = 0;
 
   for (const e of g.enemies) {

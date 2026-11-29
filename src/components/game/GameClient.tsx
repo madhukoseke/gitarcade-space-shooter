@@ -7,6 +7,7 @@ import { CONFIG } from "@/game/core/GameConfig";
 import { GameEngine } from "@/game/core/GameEngine";
 import { InputManager } from "@/game/core/InputManager";
 import { arenaForAspect, generateWorld } from "@/game/generation/SectorGenerator";
+import { ReplayRecorder } from "@/game/replay";
 import type { ContributionProfile } from "@/game/types/ContributionTypes";
 import { createInput, type DifficultyMode } from "@/game/types/GameTypes";
 import { audio } from "@/lib/audio/AudioManager";
@@ -123,6 +124,9 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
           particleCap: resolveQuality(useSettingsStore.getState().quality) === "high" ? CONFIG.pools.particles : 260,
           mode: useSettingsStore.getState().difficulty,
         });
+        // Records every simulated step so the server can verify the run later.
+        // The engine restarts the recording on restart and difficulty change.
+        created.recorder = new ReplayRecorder();
         created.setFleetReveal(0);
         setEngine(created);
         store.setHud(created.hud());

@@ -5,6 +5,13 @@ import type { DifficultyMode } from "../types/GameTypes";
 /** Bump when generation rules change so seeds from older versions are not compared. */
 export const GENERATOR_VERSION = 2;
 
+/**
+ * Bump on ANY change that alters the simulation (config values, systems, input
+ * handling). Recorded replays carry this number and the server only verifies
+ * replays made by the same engine version, so old scores stay valid.
+ */
+export const ENGINE_VERSION = 1;
+
 export interface DifficultyModeSpec {
   label: string;
   enemyHealth: number;

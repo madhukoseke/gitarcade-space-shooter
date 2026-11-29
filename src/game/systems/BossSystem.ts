@@ -1,3 +1,4 @@
+import { datan2, dcos, dsin } from "../core/dmath";
 import { CONFIG } from "../core/GameConfig";
 import type { GameEngine } from "../core/GameEngine";
 
@@ -42,13 +43,13 @@ function spawnBoss(g: GameEngine): void {
 function fan(g: GameEngine, count: number): void {
   const b = g.boss;
   const p = g.player;
-  const base = Math.max(-0.9, Math.min(0.9, Math.atan2(p.x - b.x, -(p.y - b.y))));
+  const base = Math.max(-0.9, Math.min(0.9, datan2(p.x - b.x, -(p.y - b.y))));
   const spread = 0.2;
   const spec = CONFIG.enemyBullet;
   for (let i = 0; i < count; i++) {
     const a = base + (i - (count - 1) / 2) * spread;
     const speed = spec.speed * 1.1;
-    g.spawnBullet("bullet", b.x, b.y - 1.8, Math.sin(a) * speed, -Math.cos(a) * speed, spec.damage, spec.radius);
+    g.spawnBullet("bullet", b.x, b.y - 1.8, dsin(a) * speed, -dcos(a) * speed, spec.damage, spec.radius);
   }
   g.emit({ type: "enemyFire", x: b.x, y: b.y });
 }
@@ -60,7 +61,7 @@ function ring(g: GameEngine): void {
   const spec = CONFIG.enemyHeavy;
   for (let i = 0; i < n; i++) {
     const a = offset + (i / n) * Math.PI * 2;
-    g.spawnBullet("heavy", b.x, b.y, Math.cos(a) * spec.speed, Math.sin(a) * spec.speed, spec.damage, spec.radius);
+    g.spawnBullet("heavy", b.x, b.y, dcos(a) * spec.speed, dsin(a) * spec.speed, spec.damage, spec.radius);
   }
   g.emit({ type: "enemyFire", x: b.x, y: b.y });
 }
@@ -141,9 +142,9 @@ export function updateBoss(g: GameEngine, dt: number): void {
     b.y += (homeY - b.y) * Math.min(1, 2.5 * dt);
     return;
   }
-  b.y = homeY + Math.sin(b.t * 0.9) * 0.25;
+  b.y = homeY + dsin(b.t * 0.9) * 0.25;
   const span = Math.max(1, g.arena.halfW - 4.2);
-  b.x = Math.sin(b.t * 0.45) * span;
+  b.x = dsin(b.t * 0.45) * span;
 
   if (b.hp <= 0) {
     b.dying = c.dyingTime;
