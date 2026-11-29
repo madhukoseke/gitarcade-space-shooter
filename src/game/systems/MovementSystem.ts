@@ -1,3 +1,4 @@
+import { dhypot } from "../core/dmath";
 import { CONFIG } from "../core/GameConfig";
 import type { GameEngine } from "../core/GameEngine";
 import type { Arena, InputState } from "../types/GameTypes";
@@ -22,7 +23,7 @@ export function updatePlayerMovement(g: GameEngine, input: InputState, dt: numbe
 
   let mx = clamp(input.moveX, -1, 1);
   let my = clamp(input.moveY, -1, 1);
-  const len = Math.hypot(mx, my);
+  const len = dhypot(mx, my);
   if (len > 1) {
     mx /= len;
     my /= len;

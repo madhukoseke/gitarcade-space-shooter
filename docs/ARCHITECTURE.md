@@ -37,7 +37,18 @@ GitHub GraphQL ─► /api/github/contributions ─► ContributionProfile
 - **Fixed timestep.** `engine.update(dt)` accumulates real time and runs `step(1/60)` at most five times per frame, then drops the remainder. Same inputs give the same run.
 - **Pools.** Enemies, player shots, enemy bullets, particles and power-ups are preallocated arrays with an `active` flag. Nothing is allocated during play; particles recycle the oldest slot.
 - **Randomness.** Gameplay uses a seeded `mulberry32` stream derived from the calendar. Particle scatter uses `Math.random` because it is cosmetic and must not shift the gameplay stream.
+- **Deterministic math.** Gameplay code uses `dsin`, `dcos`, `datan2` and `dhypot` from `core/dmath.ts`, never `Math.sin` and friends. JavaScript engines may round `Math.*` differently, and a one-bit difference breaks replays. Rendering code may keep using `Math.*`.
 - **Events.** The engine emits small events (`enemyDown`, `sectorClear`, `gameOver`, …). `GameClient` turns them into sounds, banners and phase changes.
+
+## Replays
+
+Leaderboard scores are verified by re-running the game on the server, so the source being public doesn't let anyone post a fake score.
+
+- `GameEngine.update` quantizes input once per frame (axes to 1/127 steps), then runs each fixed step through `tick()`. Live play and replays see exactly the same input.
+- `replay/ReplayRecorder` stores 3 bytes per step: X axis, Y axis, and a mask of the four buttons plus the hit-stop flag. Reduced effects can toggle hit-stop mid-run, and it changes the simulation. Every 600 steps it also stores an FNV hash of the gameplay state. The frames are run-length encoded and base64url'd: a few KB per run.
+- `replay/simulateReplay` builds the same world from the battlefield's calendar on a fresh engine (no particles), feeds the frames back, and returns the server's `GameResult`. Its verdict is `finished`, `incomplete` or `ended_early`. It also reports the first checkpoint that differs from the client's. The client's hashes are diagnostics only; the ranked score always comes from the server's simulation.
+- **Bump `ENGINE_VERSION` in `core/GameConfig.ts` whenever a change could alter the simulation**: config values, systems, input handling. Replays from other versions are rejected rather than mis-scored.
+- Tests: `src/tests/replay.test.ts` (record → replay, tampering, codec limits, speed) and `e2e/replay.spec.ts` (a real browser run re-simulated in Node; `E2E_ALL_BROWSERS=1` adds WebKit and Firefox).
 
 ## Rendering
 

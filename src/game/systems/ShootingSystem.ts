@@ -1,3 +1,4 @@
+import { datan2, dcos, dhypot, dsin } from "../core/dmath";
 import { CONFIG } from "../core/GameConfig";
 import type { GameEngine } from "../core/GameEngine";
 import type { Enemy, InputState } from "../types/GameTypes";
@@ -51,14 +52,14 @@ export function codeStorm(g: GameEngine): void {
   g.storm.t = 0;
   for (const e of g.enemies) {
     if (!e.active || e.state === "SPAWNING") continue;
-    if (Math.hypot(e.x - p.x, e.y - p.y) <= s.radius + e.radius) damageEnemy(g, e, s.damage, e.x, e.y);
+    if (dhypot(e.x - p.x, e.y - p.y) <= s.radius + e.radius) damageEnemy(g, e, s.damage, e.x, e.y);
   }
   const boss = g.boss;
-  if (boss.active && Math.hypot(boss.x - p.x, boss.y - p.y) <= s.radius + CONFIG.boss.radius) {
+  if (boss.active && dhypot(boss.x - p.x, boss.y - p.y) <= s.radius + CONFIG.boss.radius) {
     damageBoss(g, s.bossDamage, boss.x, boss.y - 1);
   }
   for (const b of g.bullets) {
-    if (b.active && Math.hypot(b.x - p.x, b.y - p.y) <= s.radius) {
+    if (b.active && dhypot(b.x - p.x, b.y - p.y) <= s.radius) {
       b.active = false;
       g.spawnBurst(b.x, b.y, 2, 3, 0.4, 1, 0.9, 0.08, 0.25);
     }
@@ -71,7 +72,7 @@ export function codeStorm(g: GameEngine): void {
 function aimAngle(g: GameEngine, x: number, y: number, error: number): number {
   const p = g.player;
   // Angle measured from straight down; clamped so bullets never travel upward.
-  const raw = Math.atan2(p.x - x, -(p.y - y));
+  const raw = datan2(p.x - x, -(p.y - y));
   const jitter = (g.rng() - 0.5) * 2 * error;
   return Math.max(-1.05, Math.min(1.05, raw + jitter));
 }
@@ -79,7 +80,7 @@ function aimAngle(g: GameEngine, x: number, y: number, error: number): number {
 function fireAt(g: GameEngine, kind: "bullet" | "heavy", x: number, y: number, angle: number, speedMul = 1): void {
   const spec = kind === "heavy" ? CONFIG.enemyHeavy : CONFIG.enemyBullet;
   const speed = spec.speed * g.difficulty.bulletSpeedMul * speedMul;
-  g.spawnBullet(kind, x, y, Math.sin(angle) * speed, -Math.cos(angle) * speed, spec.damage, spec.radius);
+  g.spawnBullet(kind, x, y, dsin(angle) * speed, -dcos(angle) * speed, spec.damage, spec.radius);
 }
 
 /** Fires the weapon pattern of the given enemy class. */

@@ -22,7 +22,22 @@ export default defineConfig({
       args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
     },
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 720 } } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 720 } } },
+    // Replay determinism in other JS engines. Opt-in: needs `pnpm exec playwright install webkit firefox`.
+    ...(process.env.E2E_ALL_BROWSERS === "1"
+      ? (["webkit", "firefox"] as const).map((name) => ({
+          name,
+          testMatch: /replay\.spec\.ts/,
+          use: {
+            ...devices[name === "webkit" ? "Desktop Safari" : "Desktop Firefox"],
+            viewport: { width: 1280, height: 720 },
+            permissions: [],
+            launchOptions: { args: [] },
+          },
+        }))
+      : []),
+  ],
   webServer: {
     command: `pnpm build && pnpm start --port ${PORT}`,
     url: `http://localhost:${PORT}`,
