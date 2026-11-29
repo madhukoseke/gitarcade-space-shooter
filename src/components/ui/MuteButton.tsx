@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { audio } from "@/lib/audio/AudioManager";
 import { useSettingsStore } from "@/stores/settingsStore";
 
@@ -10,9 +10,13 @@ function isFormField(target: EventTarget | null): boolean {
   return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
 }
 
-/** Toggles sound with the M key while mounted. */
+/**
+ * Toggles sound with the M key while mounted. A layout effect, so the key works
+ * as soon as the button is on screen (a passive effect attaches after paint,
+ * and an M pressed in between was lost).
+ */
 function useMuteKey(): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.code !== "KeyM" || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isFormField(event.target)) return;
