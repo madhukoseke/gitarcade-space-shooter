@@ -32,9 +32,10 @@ import { DebugStats } from "./DebugStats";
 import type { SimulationMode } from "./GameContext";
 import { TagLayer } from "./TagLayer";
 import { useEngineEvents } from "./useEngineEvents";
-import { useWebGLSupport } from "./webgl";
+import { detectWebGL, useWebGLSupport } from "./webgl";
 
-const GameCanvas = dynamic(() => import("./GameCanvas"), { ssr: false });
+const loadGameCanvas = () => import("./GameCanvas");
+const GameCanvas = dynamic(loadGameCanvas, { ssr: false });
 
 class LoadFailure extends Error {
   constructor(readonly detail: LoadError) {
@@ -109,6 +110,9 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
     const controller = new AbortController();
     store.resetSession();
     store.setPhase("LOADING_GITHUB");
+    // Start downloading the renderer (three.js and the scene) now, in parallel
+    // with the GitHub fetch, instead of after it. The dynamic() above reuses it.
+    if (detectWebGL()) loadGameCanvas().catch(() => undefined);
     (async () => {
       try {
         const loaded = demo ? createDemoProfile() : await fetchProfile(username, controller.signal);

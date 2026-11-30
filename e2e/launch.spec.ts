@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockProfile } from "./fixtures";
 
 /** Launch blockers: malformed URLs, social-image caching, error pages. The WebGL fallback is in no-webgl.spec.ts. */
 
@@ -31,4 +32,26 @@ test("unknown pages show the branded 404", async ({ page }) => {
   expect(response?.status()).toBe(404);
   await expect(page.getByText("Lost in space")).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to title" })).toBeVisible();
+});
+
+test("the renderer downloads while GitHub data is still loading", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/github/contributions**", async (route) => {
+    await held;
+    await route.fulfill({ json: mockProfile("slow-pilot") });
+  });
+  const scripts: { url: string; bytes: number }[] = [];
+  page.on("response", async (response) => {
+    if (response.request().resourceType() !== "script") return;
+    const body = await response.body().catch(() => null);
+    if (body) scripts.push({ url: response.url(), bytes: body.length });
+  });
+
+  await page.goto("/play/slow-pilot");
+  await expect(page.getByTestId("game-root")).toHaveAttribute("data-phase", "LOADING_GITHUB");
+  // three.js is the only chunk this large; it must arrive before the profile does.
+  await expect.poll(() => scripts.some((s) => s.bytes > 300_000), { timeout: 30_000 }).toBe(true);
+  release();
+  await expect(page.getByRole("button", { name: "Launch" })).toBeVisible();
 });

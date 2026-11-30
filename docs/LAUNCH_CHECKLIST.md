@@ -4,7 +4,7 @@ Audit date: 2026-11-28, branch `improvements-deep-dive`. Covers security, produc
 
 **Current state (after the P0 fixes on 2026-11-28):** lint, typecheck, 116 unit tests, production build and 14 Playwright tests pass. `pnpm audit --prod` finds no known vulnerabilities. No secrets are tracked or in git history. The checklist below lists what still stands between this branch and a public launch.
 
-**After the P1 pass (2026-11-28):** lint, typecheck, 130 unit tests, production build and 22 Playwright tests pass. The P1 items left open are owner decisions or Vercel dashboard steps, plus preloading `GameCanvas` on `/play` (needs `GameClient.tsx`).
+**After the P1 pass (2026-11-28):** lint, typecheck, 130 unit tests, production build and 22 Playwright tests pass. The P1 items left open are owner decisions or Vercel dashboard steps.
 
 Priorities:
 
@@ -152,9 +152,9 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
   - Game: use `frameloop="demand"` while paused or on the result screen.
 - [x] **Automatic quality step-down.** *Done: `src/components/game/perfTier.ts`, only for the "Auto" setting; the tier is stored in localStorage (`gitarcade-perf-tier`).* "Auto" picks quality once from device hints, so an integrated-GPU laptop gets bloom at 2× pixel ratio. Watch frame time: if it stays above about 20 ms for 2 s, lower the pixel ratio to 1, then turn bloom off. Remember the result.
 - [x] **Antialias with bloom.** *Done: `antialias` is off when bloom is on (the composer keeps `multisampling={0}`); the landing preview uses `powerPreference: "default"`. If high quality looks jagged on 1× screens, try `multisampling={4}`.* Antialias is on with bloom, but `EffectComposer multisampling={0}` throws the MSAA away (`src/components/game/GameScene.tsx:68`, `src/components/game/GameCanvas.tsx:41`). Set `antialias: false` when bloom is on, or give the composer `multisampling={4}`. Also use `powerPreference: "default"` for the landing preview.
-- [ ] **Smaller first load on /play.** It loads 343 KB gzipped up front; the landing page loads 226 KB. *Now 220 KB on `/play` (no three.js before the canvas) and about 148 KB on `/`, measured as gzipped JS on `next start`. Open: preloading `GameCanvas` on mount.*
+- [x] **Smaller first load on /play.** It loads 343 KB gzipped up front; the landing page loads 226 KB. *Now 220 KB on `/play` (no three.js before the canvas) and about 148 KB on `/`, measured as gzipped JS on `next start`. `GameCanvas` now starts downloading on mount, in parallel with the GitHub fetch.*
   - *Done.* `src/components/game/TagLayer.ts:2` imports three's `Vector3`, which pulls the three core into the first load. Move `shortDate` into a plain util and keep `three` out of the HUD path.
-  - **Open.** Start `import("./GameCanvas")` on mount so it downloads during the GitHub fetch. Needs a change in `GameClient.tsx`, left for after the leaderboard work there.
+  - *Done (`GameClient.tsx`; checked by `e2e/launch.spec.ts`).* Start `import("./GameCanvas")` on mount so it downloads during the GitHub fetch.
   - *Done (`src/components/landing/PreviewCanvas.tsx`, `src/lib/github/username.ts`).* On the landing page, create the engine inside the lazily loaded preview module, and replace zod in `UsernameInput` with the plain regex.
 
 ### Deployment (Vercel)
