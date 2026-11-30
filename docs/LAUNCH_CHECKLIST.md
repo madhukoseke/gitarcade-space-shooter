@@ -175,9 +175,9 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 
 ### Observability
 
-- [ ] **Error reporting.** Add server errors via `onRequestError` in `src/instrumentation.ts`, and client errors with Sentry or similar. WebGL crashes on unusual devices only show up this way.
+- [x] **Error reporting.** *Done without a third-party service: `onRequestError` in `src/instrumentation.ts` logs every server error as a `server_error` JSON line; the error pages and the 3D canvas boundary send `client_error` reports to `/api/client-errors`, which logs them the same way (with a coarse browser name). Your step: add a Vercel Log Drain (or a log-based alert) on those two events so someone hears about them. Sentry can still be added later if you want stack grouping.* Add server errors via `onRequestError` in `src/instrumentation.ts`, and client errors with Sentry or similar. WebGL crashes on unusual devices only show up this way.
 - [ ] **Analytics (optional).** `@vercel/analytics` and `@vercel/speed-insights` are cookieless; if added, mention them in the privacy note.
-- [ ] **API logs.** Log one structured line per API request: username, status, latency, cache hit or miss.
+- [x] **API logs.** *Done: `"event":"api"` lines from `/api/github/contributions` (username, status, error code, latency, in-memory cache hit or miss; CDN hits never reach the function), and `leaderboard_submit` / `leaderboard_read` / `leaderboard_remove` lines from the leaderboard.* Log one structured line per API request: username, status, latency, cache hit or miss.
 
 ---
 

@@ -42,6 +42,12 @@ type CacheEntry = { expires: number } & ({ profile: ContributionProfile } | { er
 
 const cache = new Map<string, CacheEntry>();
 
+/** True when a lookup for `username` would be answered from this instance's memory cache. */
+export function isContributionCached(username: string, now: number = Date.now()): boolean {
+  const hit = cache.get(username.toLowerCase());
+  return !!hit && hit.expires > now;
+}
+
 export function clearContributionCache(): void {
   cache.clear();
 }

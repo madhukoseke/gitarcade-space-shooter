@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/telemetry/reportError";
 
 /**
  * Last-resort fallback when the root layout itself fails. It replaces the
@@ -9,6 +10,7 @@ import { useEffect } from "react";
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error("[gitarcade] root error", error);
+    reportClientError("root", error);
   }, [error]);
 
   const button = {

@@ -33,6 +33,20 @@ pnpm dev
 - The lint rule `react-hooks/immutability` is on. Mutable scratch data goes in refs; engine, input and camera-rig changes go through their methods (`setFleetReveal`, `setEnabled`, `rig.set`).
 - Next.js 16 with Cache Components: dynamic route params are read inside a `<Suspense>` boundary (see `src/app/play/[username]/page.tsx`).
 
+## Logs
+
+Server code logs one JSON object per line (`src/lib/server/log.ts`), so host logs can be filtered by field:
+
+| `event` | From | Fields |
+| --- | --- | --- |
+| `api` | `/api/github/contributions` | `username`, `status`, `code`, `cache` (`hit`/`miss`, in-memory), `ms` |
+| `leaderboard_submit` | `POST /api/leaderboard` | `outcome` (`ranked`/`rejected`/`store_error`), `code`, `mode`, `score`, `rank`, `ms` |
+| `leaderboard_read`, `leaderboard_remove` | `GET` / `DELETE /api/leaderboard` | `outcome`, `detail` |
+| `server_error` | `onRequestError` in `src/instrumentation.ts` | `method`, `path` (no query), `route`, `routeType`, `name`, `message`, `digest`, first stack lines |
+| `client_error` | `/api/client-errors`, sent by the error pages and the 3D canvas boundary | `kind` (`page`/`root`/`canvas`), `name`, `message`, `digest`, `path`, `browser` |
+
+Headers, tokens and IP addresses are never logged. The older `[github] NO_TOKEN`-style lines stay for the startup and token checks.
+
 ## Debug handle
 
 In dev builds, and in production builds made with `NEXT_PUBLIC_E2E=1`, the game page exposes `window.__GITARCADE__ = { engine, store }`. The end-to-end tests use it to read state and to end a run (`engine.debugKillPlayer()`). It is absent from normal production builds.

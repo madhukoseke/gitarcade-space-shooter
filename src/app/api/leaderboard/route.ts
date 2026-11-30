@@ -7,6 +7,8 @@ import { normalizeCallsign } from "@/lib/leaderboard/callsign";
 import { isLeaderboardAdmin, leaderboardSecret, leaderboardStore } from "@/lib/leaderboard/config";
 import { boardKey, StoreError } from "@/lib/leaderboard/store";
 import { MAX_SUBMIT_BYTES, submitRun, SubmitError } from "@/lib/leaderboard/submit";
+import { readBody } from "@/lib/server/body";
+import { elapsed, logEvent } from "@/lib/server/log";
 import { LEADERBOARD_ERRORS, TOP_LIMIT, type BoardResponse, type LeaderboardErrorCode } from "@/lib/leaderboard/types";
 
 // Verifying a submission re-runs the whole game (up to ~0.3 s of CPU), so
@@ -19,33 +21,6 @@ const MODES: readonly DifficultyMode[] = ["relaxed", "normal", "hard"];
 function errorResponse(code: LeaderboardErrorCode, headers?: Record<string, string>) {
   const info = LEADERBOARD_ERRORS[code];
   return NextResponse.json({ error: { code, message: info.message } }, { status: info.status, headers: { "Cache-Control": "no-store", ...headers } });
-}
-
-/** Reads at most `max` bytes of the body; null when it is longer. */
-async function readBody(request: NextRequest, max: number): Promise<string | null> {
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > max) return null;
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
 }
 
 /** GET /api/leaderboard?username=<login>&mode=<relaxed|normal|hard>[&demo=1] */
@@ -66,7 +41,7 @@ export async function GET(request: NextRequest) {
     // Short CDN cache: boards change, but a burst of result screens shouldn't each hit the store.
     return NextResponse.json(body, { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=45" } });
   } catch (error) {
-    console.error("[leaderboard] read failed", error instanceof StoreError ? error.message : error);
+    logEvent("leaderboard_read", { outcome: "store_error", detail: error instanceof StoreError ? error.message : String(error) }, "error");
     return errorResponse("STORE");
   }
 }
@@ -91,17 +66,15 @@ export async function POST(request: NextRequest) {
   const started = performance.now();
   try {
     const result = await submitRun(raw, { store, secret: leaderboardSecret() });
-    console.info(
-      `[leaderboard] ranked score=${result.score} rank=${result.rank ?? "-"} improved=${result.improved} mode=${result.mode} ms=${Math.round(performance.now() - started)}`,
-    );
+    logEvent("leaderboard_submit", { outcome: "ranked", mode: result.mode, score: result.score, rank: result.rank, improved: result.improved, ms: elapsed(started) });
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof SubmitError) {
-      console.info(`[leaderboard] rejected ${error.code}: ${error.message}`);
+      logEvent("leaderboard_submit", { outcome: "rejected", code: error.code, detail: error.message, ms: elapsed(started) });
       return errorResponse(error.code);
     }
     if (error instanceof StoreError) {
-      console.error(`[leaderboard] store failed: ${error.message}`);
+      logEvent("leaderboard_submit", { outcome: "store_error", detail: error.message, ms: elapsed(started) }, "error");
       return errorResponse("STORE");
     }
     console.error("[leaderboard] unexpected error", error);
@@ -133,10 +106,10 @@ export async function DELETE(request: NextRequest) {
     const boards = mode ? [mode as DifficultyMode] : MODES;
     let removed = 0;
     for (const m of boards) if (await store.remove(boardKey(username, m, demo), callsign)) removed++;
-    console.info(`[leaderboard] admin removed ${callsign} from ${demo ? "demo" : username} (${boards.join(",")}): ${removed}`);
+    logEvent("leaderboard_remove", { callsign, battlefield: demo ? "demo" : username, modes: boards.join(","), removed });
     return NextResponse.json({ removed }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    console.error("[leaderboard] remove failed", error instanceof StoreError ? error.message : error);
+    logEvent("leaderboard_remove", { outcome: "store_error", detail: error instanceof StoreError ? error.message : String(error) }, "error");
     return errorResponse("STORE");
   }
 }

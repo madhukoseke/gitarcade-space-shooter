@@ -67,6 +67,17 @@ export default function PrivacyPage() {
         </p>
       </section>
 
+      <section aria-labelledby="privacy-errors">
+        <h2 id="privacy-errors" className="display mb-2 text-sm font-bold text-neon">
+          Error reports
+        </h2>
+        <p>
+          If the page or the 3D view crashes, your browser sends a short report to our server: the error message, the
+          page path and your browser family (for example &ldquo;safari mobile&rdquo;, without versions). It goes into
+          the server logs so we can fix the problem, and isn&apos;t sent to any third party.
+        </p>
+      </section>
+
       <section aria-labelledby="privacy-hosting">
         <h2 id="privacy-hosting" className="display mb-2 text-sm font-bold text-neon">
           Hosting

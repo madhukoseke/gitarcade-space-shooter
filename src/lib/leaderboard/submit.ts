@@ -6,6 +6,7 @@ import { calendarWeeksSchema, USERNAME_PATTERN } from "@/lib/github/validation";
 import { verifyCalendar } from "./attestation";
 import { normalizeCallsign } from "./callsign";
 import { isCallsignAllowed } from "./moderation";
+import { logEvent } from "@/lib/server/log";
 import { boardKey, type LeaderboardStore } from "./store";
 import { BOARD_SIZE, TOP_LIMIT, type LeaderboardEntry, type LeaderboardErrorCode, type SubmitResponse } from "./types";
 
@@ -88,7 +89,7 @@ export async function submitRun(raw: unknown, { store, secret, now = Date.now }:
   if (outcome.firstMismatch !== null) {
     // Ranked anyway (the server's own result is what counts), but worth knowing about:
     // an honest client should never diverge.
-    console.warn(`[leaderboard] checkpoint mismatch at ${outcome.firstMismatch} for ${body.username} (${replay.header.mode})`);
+    logEvent("leaderboard_checkpoint_mismatch", { checkpoint: outcome.firstMismatch, username: body.username, mode: replay.header.mode }, "warn");
   }
 
   const { result } = outcome;
