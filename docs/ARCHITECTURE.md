@@ -50,7 +50,7 @@ Leaderboard scores are verified by re-running the game on the server, so the sou
 - `replay/simulateReplay` builds the same world from the battlefield's calendar on a fresh engine (no particles), feeds the frames back, and returns the server's `GameResult`. Its verdict is `finished`, `incomplete` or `ended_early`. It also reports the first checkpoint that differs from the client's. The client's hashes are diagnostics only; the ranked score always comes from the server's simulation.
 - **Bump `ENGINE_VERSION` in `core/GameConfig.ts` whenever a change could alter the simulation**: config values, systems, input handling. Replays from other versions are rejected rather than mis-scored.
 - The encoded input is capped at the worst case of 20 minutes where every step differs (about 375 KB). Keyboard runs compress to a few KB; analog sticks and touch joysticks change almost every step and get close to 4 bytes per step.
-- Tests: `src/tests/replay.test.ts` (record → replay, tampering, codec limits, speed) and `e2e/replay.spec.ts` (a real browser run re-simulated in Node; `E2E_ALL_BROWSERS=1` adds WebKit and Firefox).
+- Tests: `src/tests/replay.test.ts` (record → replay, tampering, codec limits, speed) and `e2e/replay.spec.ts` (a real browser run re-simulated in Node; `E2E_ALL_BROWSERS=1` adds WebKit and Firefox, which CI runs in its `replay-engines` job).
 
 ## Leaderboard
 

@@ -46,6 +46,13 @@ The suite builds the app with `NEXT_PUBLIC_E2E=1`, starts it on port 3311 and ru
 - Social images send CDN cache headers: one day for stable images, five minutes for a placeholder after a GitHub failure.
 - Unknown pages show the branded 404 with status 404.
 
+`e2e/replay.spec.ts` plays a run with the keyboard and re-simulates it in Node, requiring a bit-identical result. CI also runs it in WebKit and Firefox (the `replay-engines` job); locally:
+
+```bash
+pnpm exec playwright install webkit firefox   # once
+E2E_ALL_BROWSERS=1 pnpm test:e2e e2e/replay.spec.ts --project webkit --project firefox
+```
+
 `e2e/leaderboard.spec.ts` (real server, in-memory store):
 
 - A run ended through the debug handle can't be reproduced, so it isn't ranked and the form locks.
