@@ -360,3 +360,65 @@ describe("GET /api/github/contributions attestation", () => {
     expect(verifyCalendar(profile.attestation, profile.username, profile.calendar.weeks, leaderboardSecret()!)).toEqual({ ok: true });
   });
 });
+
+describe("moderation", () => {
+  it("blocks obvious abuse, look-alike spellings and reserved names", async () => {
+    const { isCallsignAllowed } = await import("@/lib/leaderboard/moderation");
+    for (const bad of ["FUCKER", "SH1T", "5H-1-T", "X_ASS_X", "ASS", "ADMIN", "GITHUB", "MOD", "N4ZI"]) {
+      expect(isCallsignAllowed(bad), bad).toBe(false);
+    }
+    // Fragment matching has the classic false positive; accepted for the worst words.
+    expect(isCallsignAllowed("SCUNTHORPE")).toBe(false);
+    // Ordinary words that contain a short blocked word are fine.
+    for (const ok of ["ACE", "PASSWORD", "CLASSIC", "GRAPES", "MODULO", "COCKPIT", "ASSASSIN", "TITAN", "HOEDOWN", "SPICE"]) {
+      expect(isCallsignAllowed(ok), ok).toBe(true);
+    }
+  });
+
+  it("takes extra fragments from LEADERBOARD_BLOCKLIST", async () => {
+    const { isCallsignAllowed } = await import("@/lib/leaderboard/moderation");
+    expect(isCallsignAllowed("BADWORD99")).toBe(true);
+    vi.stubEnv("LEADERBOARD_BLOCKLIST", " badword , x ,");
+    expect(isCallsignAllowed("BADWORD99")).toBe(false);
+    expect(isCallsignAllowed("B4DW0RD")).toBe(false);
+    expect(isCallsignAllowed("XRAY")).toBe(true); // single letters are ignored
+  });
+
+  it("refuses blocked callsigns at submission, as a retryable error", async () => {
+    const error = await submitRun(demoBody({ callsign: "sh1t" }), { store: createMemoryStore(), secret: SECRET }).catch((e: unknown) => e);
+    expect((error as SubmitError).code).toBe("CALLSIGN_BLOCKED");
+  });
+
+  it("stores remove entries", async () => {
+    const store = createMemoryStore();
+    await store.submit("b", entry("AAA", 1), 10);
+    expect(await store.remove("b", "AAA")).toBe(true);
+    expect(await store.remove("b", "AAA")).toBe(false);
+    expect(await store.top("b", 10)).toEqual([]);
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ result: 1 }))) as unknown as typeof fetch;
+    expect(await createUpstashStore("https://r", "t", fetchImpl).remove("lb:x", "AAA")).toBe(true);
+    const args = JSON.parse((fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
+    expect(args.slice(2)).toEqual(["2", "lb:x", "lb:x:e", "AAA"]);
+  });
+
+  it("DELETE /api/leaderboard removes a callsign for an admin only", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const { DELETE, POST } = await import("@/app/api/leaderboard/route");
+    const del = (query: string, token?: string) =>
+      DELETE(new NextRequest(`http://localhost/api/leaderboard${query}`, { method: "DELETE", headers: token ? { authorization: `Bearer ${token}` } : {} }));
+    await POST(new NextRequest("http://localhost/api/leaderboard", { method: "POST", body: JSON.stringify(demoBody({ callsign: "victim" })), headers: { "x-forwarded-for": "10.3.0.1" } }));
+
+    // Off without a configured token, whatever is sent.
+    expect((await del("?demo=1&callsign=victim", "anything")).status).toBe(404);
+    vi.stubEnv("LEADERBOARD_ADMIN_TOKEN", "admin-token-0123456789");
+    expect((await del("?demo=1&callsign=victim")).status).toBe(404);
+    expect((await del("?demo=1&callsign=victim", "wrong-token-0123456789")).status).toBe(404);
+    expect((await del("?demo=1", "admin-token-0123456789")).status).toBe(400);
+    expect((await del("?demo=1&callsign=victim&mode=insane", "admin-token-0123456789")).status).toBe(400);
+
+    const ok = await del("?demo=1&callsign=victim", "admin-token-0123456789");
+    expect(await ok.json()).toEqual({ removed: 1 });
+    expect((await leaderboardStore()!.top(boardKey(DEMO_USERNAME, "relaxed", true), 10)).map((e) => e.callsign)).not.toContain("VICTIM");
+    expect(await (await del("?demo=1&callsign=victim&mode=relaxed", "admin-token-0123456789")).json()).toEqual({ removed: 0 });
+  });
+});

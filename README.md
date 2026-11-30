@@ -102,7 +102,7 @@ Add `?debug=1` to any game URL (for example `/demo?debug=1`) to show FPS, p50/p9
 - **Touch controls are verified in an emulated mobile browser only**, not on physical phones.
 - The API rate limit and response cache are in memory per server instance. On serverless hosts each instance has its own counters; the CDN `Cache-Control` header does the shared caching.
 - Sound effects are synthesised. There is no music.
-- One boss and no accounts. Leaderboard callsigns are free text (letters, digits, `-`, `_`) with no moderation tools yet. Replays prove a run followed the game's rules, not that a person played it.
+- One boss and no accounts. Leaderboard callsigns pass a basic word filter; anything else is taken down by hand with an admin request (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#leaderboard)). Replays prove a run followed the game's rules, not that a person played it.
 - The leaderboard's rate limit is per server instance; add an edge rule for `/api/leaderboard` in production.
 - Rotating a phone mid-run keeps the arena chosen at launch and letterboxes it.
 

@@ -5,6 +5,7 @@ import { createDemoProfile, DEMO_USERNAME } from "@/lib/github/demo";
 import { calendarWeeksSchema, USERNAME_PATTERN } from "@/lib/github/validation";
 import { verifyCalendar } from "./attestation";
 import { normalizeCallsign } from "./callsign";
+import { isCallsignAllowed } from "./moderation";
 import { boardKey, type LeaderboardStore } from "./store";
 import { BOARD_SIZE, TOP_LIMIT, type LeaderboardEntry, type LeaderboardErrorCode, type SubmitResponse } from "./types";
 
@@ -49,6 +50,7 @@ export async function submitRun(raw: unknown, { store, secret, now = Date.now }:
 
   const callsign = normalizeCallsign(body.callsign);
   if (!callsign) throw new SubmitError("CALLSIGN", "invalid callsign");
+  if (!isCallsignAllowed(callsign)) throw new SubmitError("CALLSIGN_BLOCKED", "blocked callsign");
 
   let replay: Replay;
   try {

@@ -61,6 +61,15 @@ Boards are per battlefield and difficulty: `/play/<user>` on Normal is one board
 3. **Verifying** (`lib/leaderboard/submit.ts`). The body is size-capped and validated, the signature is checked, then `simulateReplay` re-runs the game. Only the `finished` verdict is ranked; `incomplete` and `ended_early` are refused. The entry is built from the server's `GameResult`; the client never sends a score.
 4. **Storing** (`lib/leaderboard/store.ts`, `upstash.ts`). A sorted set (callsign → best score) and a hash (callsign → entry) per board, updated by one Lua script per submit. Board keys include `ENGINE_VERSION` and `GENERATOR_VERSION`, so a version bump starts fresh boards instead of mixing runs of different games.
 
+**Moderation** (`lib/leaderboard/moderation.ts`). Callsigns are checked against a short built-in list of slurs, obscenities and reserved names (ADMIN, GITHUB, …) after folding look-alike digits (`SH1T` is `SHIT`); `LEADERBOARD_BLOCKLIST` adds fragments without a code change. To take an entry down:
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $LEADERBOARD_ADMIN_TOKEN" \
+  "https://<domain>/api/leaderboard?username=<login>&callsign=<CALLSIGN>"   # or demo=1; add &mode=normal for one board
+```
+
+The endpoint answers 404 unless `LEADERBOARD_ADMIN_TOKEN` (16+ characters) is set and matches. Boards are CDN-cached for up to a minute, so a removal shows within that. Removing doesn't ban: add the word to the blocklist too.
+
 Configuration (`lib/leaderboard/config.ts`): `LEADERBOARD_SECRET` and `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (or Vercel's `KV_REST_API_*`). On Vercel both are required and the leaderboard answers 503 without them. Elsewhere (local dev, tests) a per-process secret and an in-memory store are used.
 
 Limits: a submission costs up to ~0.3 s of CPU, so the route allows 6 per minute per client per instance; put an edge rate limit in front of it too. Replays prove a run was played by the rules, not that a person played it: a bot that plays well can still rank.

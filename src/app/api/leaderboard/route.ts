@@ -3,7 +3,8 @@ import type { DifficultyMode } from "@/game/types/GameTypes";
 import { DEMO_USERNAME } from "@/lib/github/demo";
 import { clientKey, createRateLimiter } from "@/lib/github/rateLimit";
 import { USERNAME_PATTERN } from "@/lib/github/validation";
-import { leaderboardSecret, leaderboardStore } from "@/lib/leaderboard/config";
+import { normalizeCallsign } from "@/lib/leaderboard/callsign";
+import { isLeaderboardAdmin, leaderboardSecret, leaderboardStore } from "@/lib/leaderboard/config";
 import { boardKey, StoreError } from "@/lib/leaderboard/store";
 import { MAX_SUBMIT_BYTES, submitRun, SubmitError } from "@/lib/leaderboard/submit";
 import { LEADERBOARD_ERRORS, TOP_LIMIT, type BoardResponse, type LeaderboardErrorCode } from "@/lib/leaderboard/types";
@@ -104,6 +105,38 @@ export async function POST(request: NextRequest) {
       return errorResponse("STORE");
     }
     console.error("[leaderboard] unexpected error", error);
+    return errorResponse("STORE");
+  }
+}
+
+/**
+ * DELETE /api/leaderboard?username=<login>|demo=1&callsign=<callsign>[&mode=<mode>]
+ * Moderation: removes a callsign from a battlefield's boards (all difficulties
+ * unless `mode` is given). Needs `Authorization: Bearer <LEADERBOARD_ADMIN_TOKEN>`;
+ * answers 404 when no admin token is configured or it doesn't match.
+ */
+export async function DELETE(request: NextRequest) {
+  if (!isLeaderboardAdmin(request.headers)) {
+    return NextResponse.json({ error: { code: "NOT_FOUND", message: "Not found." } }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  const params = request.nextUrl.searchParams;
+  const demo = params.get("demo") === "1";
+  const username = demo ? DEMO_USERNAME : (params.get("username") ?? "");
+  const callsign = normalizeCallsign(params.get("callsign"));
+  const mode = params.get("mode");
+  if (!USERNAME_PATTERN.test(username) || !callsign || (mode !== null && !MODES.includes(mode as DifficultyMode))) {
+    return errorResponse("INVALID");
+  }
+  const store = leaderboardStore();
+  if (!store) return errorResponse("NOT_CONFIGURED");
+  try {
+    const boards = mode ? [mode as DifficultyMode] : MODES;
+    let removed = 0;
+    for (const m of boards) if (await store.remove(boardKey(username, m, demo), callsign)) removed++;
+    console.info(`[leaderboard] admin removed ${callsign} from ${demo ? "demo" : username} (${boards.join(",")}): ${removed}`);
+    return NextResponse.json({ removed }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    console.error("[leaderboard] remove failed", error instanceof StoreError ? error.message : error);
     return errorResponse("STORE");
   }
 }

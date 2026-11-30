@@ -17,6 +17,8 @@ export interface StoreSubmitResult {
 export interface LeaderboardStore {
   submit(board: string, entry: LeaderboardEntry, size: number): Promise<StoreSubmitResult>;
   top(board: string, limit: number): Promise<RankedEntry[]>;
+  /** Removes a callsign's entry. Returns true when there was one. */
+  remove(board: string, callsign: string): Promise<boolean>;
 }
 
 export class StoreError extends Error {
@@ -61,6 +63,9 @@ export function createMemoryStore(): LeaderboardStore & { clear(): void } {
     async top(board, limit) {
       const entries = [...(boards.get(board)?.values() ?? [])].sort(order).slice(0, limit);
       return entries.map((e, i) => ({ ...e, rank: i + 1 }));
+    },
+    async remove(board, callsign) {
+      return boards.get(board)?.delete(callsign) ?? false;
     },
     clear() {
       boards.clear();

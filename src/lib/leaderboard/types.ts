@@ -46,6 +46,7 @@ export interface SubmitResponse extends BoardResponse {
 export type LeaderboardErrorCode =
   | "INVALID"
   | "CALLSIGN"
+  | "CALLSIGN_BLOCKED"
   | "TOO_LARGE"
   | "CALENDAR"
   | "VERSION"
@@ -59,6 +60,7 @@ export type LeaderboardErrorCode =
 export const LEADERBOARD_ERRORS: Record<LeaderboardErrorCode, { status: number; message: string }> = {
   INVALID: { status: 400, message: "That submission couldn't be read." },
   CALLSIGN: { status: 400, message: "Callsigns are 2-12 letters, digits, - or _." },
+  CALLSIGN_BLOCKED: { status: 400, message: "That callsign isn't allowed. Pick another." },
   TOO_LARGE: { status: 413, message: "That run is too long to rank." },
   CALENDAR: {
     status: 403,

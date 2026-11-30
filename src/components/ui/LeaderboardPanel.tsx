@@ -39,7 +39,7 @@ type SubmitState =
   /** `final`: retrying the same run can't succeed (it was verified and refused). */
   | { status: "error"; message: string; final: boolean };
 
-const RETRYABLE = new Set(["NETWORK", "STORE", "TOO_MANY_REQUESTS", "CALLSIGN"]);
+const RETRYABLE = new Set(["NETWORK", "STORE", "TOO_MANY_REQUESTS", "CALLSIGN", "CALLSIGN_BLOCKED"]);
 
 function outcomeText({ improved, rank, best, score }: SubmitResponse): string {
   const place = rank ? `#${rank}` : `outside the top 100`;

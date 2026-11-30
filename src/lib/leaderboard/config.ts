@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createMemoryStore, type LeaderboardStore } from "./store";
 import { createUpstashStore } from "./upstash";
 
@@ -37,6 +37,18 @@ export function leaderboardStore(): LeaderboardStore | null {
     cached = { id, store: url && token ? createUpstashStore(url, token) : createMemoryStore() };
   }
   return cached.store;
+}
+
+/**
+ * True when the request carries `Authorization: Bearer <LEADERBOARD_ADMIN_TOKEN>`.
+ * Always false when no admin token is configured.
+ */
+export function isLeaderboardAdmin(headers: Headers): boolean {
+  const expected = process.env.LEADERBOARD_ADMIN_TOKEN;
+  if (!expected || expected.length < 16) return false;
+  const given = headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1] ?? "";
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(digest(given), digest(expected));
 }
 
 /** Missing leaderboard settings on a deploy, for the startup log. */

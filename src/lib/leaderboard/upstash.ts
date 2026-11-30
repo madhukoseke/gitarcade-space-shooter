@@ -39,6 +39,12 @@ if #members == 0 then return {} end
 return redis.call('HMGET', KEYS[2], unpack(members))
 `;
 
+const REMOVE = `
+local n = redis.call('ZREM', KEYS[1], ARGV[1])
+redis.call('HDEL', KEYS[2], ARGV[1])
+return n
+`;
+
 const TIMEOUT_MS = 5000;
 
 export function createUpstashStore(url: string, token: string, fetchImpl: typeof fetch = fetch): LeaderboardStore {
@@ -84,6 +90,9 @@ export function createUpstashStore(url: string, token: string, fetchImpl: typeof
         }
       }
       return entries;
+    },
+    async remove(board, callsign) {
+      return Number(await command(["EVAL", REMOVE, 2, board, `${board}:e`, callsign])) === 1;
     },
   };
 }
