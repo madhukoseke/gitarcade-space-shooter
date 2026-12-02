@@ -90,18 +90,19 @@ export function PowerUps() {
   );
 
   useFrame(() => {
-    engine.powerUps.forEach((u, i) => {
+    for (let i = 0; i < engine.powerUps.length; i++) {
+      const u = engine.powerUps[i];
       const m = meshes.current[i];
-      if (!m) return;
+      if (!m) continue;
       m.visible = u.active;
-      if (!u.active) return;
+      if (!u.active) continue;
       const ti = POWER_TYPES.indexOf(u.type);
       m.geometry = geos[ti];
       m.material = mats[ti];
       m.position.set(u.x, u.y, 0.2);
       m.rotation.set(0.3, u.t * 2.4, 0);
       m.scale.setScalar(1.25 + Math.sin(u.t * 6) * 0.12);
-    });
+    }
   });
 
   return (

@@ -1,14 +1,20 @@
 "use client";
 
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import type { InputManager } from "@/game/core/InputManager";
 
 const RADIUS = 52;
 
+const knobTransform = (x: number, y: number) => `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+
 function Joystick({ input }: { input: InputManager }) {
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  // The knob moves on every pointer event; write its transform directly rather than re-render.
+  const knob = useRef<HTMLDivElement>(null);
   const pointer = useRef<number | null>(null);
   const origin = useRef({ x: 0, y: 0 });
+  const setKnob = (x: number, y: number) => {
+    if (knob.current) knob.current.style.transform = knobTransform(x, y);
+  };
 
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
     let dx = e.clientX - origin.current.x;
@@ -18,14 +24,14 @@ function Joystick({ input }: { input: InputManager }) {
       dx = (dx / len) * RADIUS;
       dy = (dy / len) * RADIUS;
     }
-    setKnob({ x: dx, y: dy });
+    setKnob(dx, dy);
     input.setAxis(dx / RADIUS, -dy / RADIUS);
   };
 
   const release = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (pointer.current !== e.pointerId) return;
     pointer.current = null;
-    setKnob({ x: 0, y: 0 });
+    setKnob(0, 0);
     input.setAxis(0, 0);
   };
 
@@ -49,8 +55,9 @@ function Joystick({ input }: { input: InputManager }) {
       onPointerCancel={release}
     >
       <div
+        ref={knob}
         className="absolute left-1/2 top-1/2 h-14 w-14 rounded-full border border-cyan bg-cyan/25"
-        style={{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }}
+        style={{ transform: knobTransform(0, 0) }}
       />
     </div>
   );

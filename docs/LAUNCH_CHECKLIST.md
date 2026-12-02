@@ -212,8 +212,8 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 ## P2: After launch
 
 - [ ] **Shared cache and limiter.** If traffic grows, add an Upstash/Redis rate limiter with a global ceiling on GitHub calls, and a shared `"use cache"` around `getContributions`.
-- [ ] **Smaller preview chunk.** Mount the landing preview only on user intent when `navigator.connection.saveData` is set.
-- [ ] **Fewer per-frame allocations:**
+- [x] **Smaller preview chunk.** Mount the landing preview only on user intent when `navigator.connection.saveData` is set. *Done: with Data Saver on, the preview waits for a "Start live preview" tap (`GamePreview.tsx`).*
+- [x] **Fewer per-frame allocations:** *Done: the knob is moved through a ref; the boss, intro and power-up frame loops use `for`.*
   - drive the joystick knob through a ref instead of React state (`src/components/ui/TouchControls.tsx:21`);
   - replace the `forEach` closures in render loops with `for` loops.
 - [x] **Orientation change.** *Done: rotating to the other orientation mid-run pauses (`GameClient.tsx`). Rebuilding the arena on restart is still open: it means re-creating the engine and the canvas.* Pause on orientation change mid-run, or rebuild the arena on restart.
