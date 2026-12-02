@@ -35,3 +35,9 @@ export function createRateLimiter(limit: number, windowMs: number, now: () => nu
     },
   };
 }
+
+/** Best-effort client identity for rate limiting: the first forwarded address. */
+export function clientKey(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for");
+  return forwarded?.split(",")[0]?.trim() || headers.get("x-real-ip") || "local";
+}

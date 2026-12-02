@@ -33,12 +33,26 @@ pnpm dev
 - The lint rule `react-hooks/immutability` is on. Mutable scratch data goes in refs; engine, input and camera-rig changes go through their methods (`setFleetReveal`, `setEnabled`, `rig.set`).
 - Next.js 16 with Cache Components: dynamic route params are read inside a `<Suspense>` boundary (see `src/app/play/[username]/page.tsx`).
 
+## Logs
+
+Server code logs one JSON object per line (`src/lib/server/log.ts`), so host logs can be filtered by field:
+
+| `event` | From | Fields |
+| --- | --- | --- |
+| `api` | `/api/github/contributions` | `username`, `status`, `code`, `cache` (`hit`/`miss`, in-memory), `ms` |
+| `leaderboard_submit` | `POST /api/leaderboard` | `outcome` (`ranked`/`rejected`/`store_error`), `code`, `mode`, `score`, `rank`, `ms` |
+| `leaderboard_read`, `leaderboard_remove` | `GET` / `DELETE /api/leaderboard` | `outcome`, `detail` |
+| `server_error` | `onRequestError` in `src/instrumentation.ts` | `method`, `path` (no query), `route`, `routeType`, `name`, `message`, `digest`, first stack lines |
+| `client_error` | `/api/client-errors`, sent by the error pages and the 3D canvas boundary | `kind` (`page`/`root`/`canvas`), `name`, `message`, `digest`, `path`, `browser` |
+
+Headers, tokens and IP addresses are never logged. The older `[github] NO_TOKEN`-style lines stay for the startup and token checks.
+
 ## Debug handle
 
 In dev builds, and in production builds made with `NEXT_PUBLIC_E2E=1`, the game page exposes `window.__GITARCADE__ = { engine, store }`. The end-to-end tests use it to read state and to end a run (`engine.debugKillPlayer()`). It is absent from normal production builds.
 
 ## Deployment
 
-Vercel: import the repository, set `GITHUB_TOKEN` for Production and Preview, deploy. No other configuration is needed; the API route runs on the default Node.js runtime.
+Vercel: import the repository, set `GITHUB_TOKEN` for Production and Preview, and for the leaderboard set `LEADERBOARD_SECRET` and connect an Upstash Redis database (Vercel's Redis integration sets `KV_REST_API_URL` / `KV_REST_API_TOKEN`; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` work too). Without those two the game works and the leaderboard is off. The API routes run on the default Node.js runtime.
 
-Other hosts: `pnpm build && pnpm start` behind HTTPS. Forward the client address in `X-Forwarded-For` so the rate limiter can tell clients apart. Do not set `NEXT_PUBLIC_E2E` in production.
+Other hosts: `pnpm build && pnpm start` behind HTTPS. Set `LEADERBOARD_SECRET` and the Upstash variables there too: without them the leaderboard falls back to a per-process secret and an in-memory board that a restart wipes. Forward the client address in `X-Forwarded-For` so the rate limiter can tell clients apart. Do not set `NEXT_PUBLIC_E2E` in production.

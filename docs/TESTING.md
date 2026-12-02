@@ -6,7 +6,7 @@
 pnpm test
 ```
 
-110 tests in `src/tests/`, all running in Node with no browser:
+173 tests in `src/tests/`, all running in Node with no browser:
 
 | File | Covers |
 | --- | --- |
@@ -15,6 +15,8 @@ pnpm test
 | `systems.test.ts` | Swept collisions, scoring and combos, rating, phase transitions |
 | `engine.test.ts` | Movement and bounds, dash, shooting, plasma, Code Storm, damage rules, lives, power-ups, determinism, fixed step, restart, an idle loss, and bot playthroughs to victory in landscape and portrait |
 | `improvements.test.ts` | Peak Day selection and fixed health, generator v2 seeds, difficulty-mode caps and damage scaling, Relaxed and Hard bot playthroughs, kill-event metadata, hit-stop, dive bullet cap, auto-fire targeting, gamepad mapping and Start edge, personal-best storage (including corrupt and blocked storage), share links |
+| `replay.test.ts` | Deterministic math, input quantization, replay codec (including the worst-case size), record → replay, tampering, versions, verification speed |
+| `leaderboard.test.ts` | Callsigns, calendar signatures (tampering, expiry, wrong user or secret), memory and Upstash stores (mocked `fetch`), run verification (server score, unfinished, padded and foreign replays, versions), `/api/leaderboard` (submit, read, size cap, rate limit, off on Vercel without config), signed calendars from the contributions route, callsign filter and admin removal |
 | `github.test.ts` | Client and route with mocked `fetch`: success, unknown user, rate limits, bad token, timeout, malformed and partial responses, empty history, caching, missing token, per-client limit, demo fallback |
 
 The playthrough tests use a simple scripted pilot (`botInput` in `helpers.ts`) that aims, sidesteps and uses the special. It is not frame-perfect, so a win shows the game can be finished without perfect play.
@@ -43,6 +45,25 @@ The suite builds the app with `NEXT_PUBLIC_E2E=1`, starts it on port 3311 and ru
 - A malformed profile URL (`/play/%25E0`) shows "Unknown pilot", and its social image still renders.
 - Social images send CDN cache headers: one day for stable images, five minutes for a placeholder after a GitHub failure.
 - Unknown pages show the branded 404 with status 404.
+
+`e2e/replay.spec.ts` plays a run with the keyboard and re-simulates it in Node, requiring a bit-identical result. CI also runs it in WebKit and Firefox (the `replay-engines` job); locally:
+
+```bash
+pnpm exec playwright install webkit firefox   # once
+E2E_ALL_BROWSERS=1 pnpm test:e2e e2e/replay.spec.ts --project webkit --project firefox
+```
+
+Headless Firefox has no WebGL on a machine without a GPU (the game shows its "3D graphics unavailable" screen). On Linux without a GPU, run it headed under a virtual display, as CI does:
+
+```bash
+E2E_ALL_BROWSERS=1 E2E_FIREFOX_HEADED=1 xvfb-run -a pnpm test:e2e e2e/replay.spec.ts --project webkit --project firefox
+```
+
+`e2e/leaderboard.spec.ts` (real server, in-memory store):
+
+- A run ended through the debug handle can't be reproduced, so it isn't ranked and the form locks.
+- A finished bot run recorded in Node is submitted through the result screen, verified, ranked and highlighted; the callsign is remembered.
+- Mocked live data has no server signature, so the result screen says ranking isn't available.
 
 `e2e/no-webgl.spec.ts` runs Chromium with WebGL disabled:
 

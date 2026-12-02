@@ -8,6 +8,7 @@ A browser 3D arcade shooter generated from a GitHub contribution calendar. Enter
 - Contribution level decides the enemy class: drone, scout, armored fighter, elite.
 - The year is split into four-week sectors (about 13), followed by a three-phase boss.
 - Laser, Plasma Blast, dash, the Code Storm special, shields, lives, power-ups, combos, pause, restart, share card.
+- A leaderboard per battlefield and difficulty. Every submitted run is replayed on the server, and only the score the server computes is ranked.
 - Keyboard on desktop, virtual joystick and buttons on touch devices.
 
 GitHub's calendar counts qualifying activity. It is not a record of everything a developer has built, and the game does not present it as one.
@@ -32,6 +33,10 @@ Real profiles need a server-side token for GitHub's GraphQL API.
 3. Optional: set `NEXT_PUBLIC_SITE_URL` to the public URL so social-preview images get absolute links. On Vercel the production domain is used automatically.
 
 The token is read only in the API route on the server. Never rename it with a `NEXT_PUBLIC_` prefix. Without a token the app still runs: `/demo` works, and real usernames show a friendly error that links to the demo.
+
+## Configure the leaderboard (optional)
+
+Set `LEADERBOARD_SECRET` (any long random string, e.g. `openssl rand -base64 32`) and an Upstash Redis database (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or the `KV_REST_API_*` variables from Vercel's Redis integration). Locally both are optional: a random secret and an in-memory board are used. On Vercel the leaderboard stays off until both are set. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#leaderboard).
 
 ## Run locally
 
@@ -97,7 +102,8 @@ Add `?debug=1` to any game URL (for example `/demo?debug=1`) to show FPS, p50/p9
 - **Touch controls are verified in an emulated mobile browser only**, not on physical phones.
 - The API rate limit and response cache are in memory per server instance. On serverless hosts each instance has its own counters; the CDN `Cache-Control` header does the shared caching.
 - Sound effects are synthesised. There is no music.
-- One boss, no leaderboards, no accounts, no score verification. Results are local.
+- One boss and no accounts. Leaderboard callsigns pass a basic word filter; anything else is taken down by hand with an admin request (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#leaderboard)). Replays prove a run followed the game's rules, not that a person played it.
+- The leaderboard's rate limit is per server instance; add an edge rule for `/api/leaderboard` in production.
 - Rotating a phone mid-run keeps the arena chosen at launch and letterboxes it.
 
 ## Attribution

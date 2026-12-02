@@ -21,6 +21,23 @@ export function isGitHubAvatarUrl(url: string): boolean {
 
 const levelSchema = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 
+/** Calendar weeks as served by the API and sent back with leaderboard submissions. */
+export const calendarWeeksSchema = z
+  .array(
+    z.object({
+      days: z
+        .array(
+          z.object({
+            date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            count: z.number().int().nonnegative(),
+            level: levelSchema,
+          }),
+        )
+        .max(7),
+    }),
+  )
+  .max(60);
+
 /** Shape of a successful /api/github/contributions response, validated on the client too. */
 export const profileSchema = z.object({
   username: z.string().regex(USERNAME_PATTERN),
@@ -34,20 +51,8 @@ export const profileSchema = z.object({
   calendar: z.object({
     startDate: z.string(),
     endDate: z.string(),
-    weeks: z
-      .array(
-        z.object({
-          days: z
-            .array(
-              z.object({
-                date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-                count: z.number().int().nonnegative(),
-                level: levelSchema,
-              }),
-            )
-            .max(7),
-        }),
-      )
-      .max(60),
+    weeks: calendarWeeksSchema,
   }),
+  /** Server signature over the calendar, sent back with leaderboard submissions. Opaque to the client. */
+  attestation: z.string().max(256).optional(),
 });

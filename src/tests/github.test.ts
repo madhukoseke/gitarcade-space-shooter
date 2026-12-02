@@ -34,6 +34,7 @@ const json = (body: unknown, init?: ResponseInit) =>
 const mockFetch = (response: () => Response | Promise<Response>) => vi.fn(async () => response()) as unknown as typeof fetch;
 
 beforeEach(() => {
+  vi.spyOn(console, "info").mockImplementation(() => undefined);
   clearContributionCache();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();

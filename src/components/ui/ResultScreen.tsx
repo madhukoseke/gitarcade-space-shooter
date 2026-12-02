@@ -6,6 +6,8 @@ import type { ContributionProfile } from "@/game/types/ContributionTypes";
 import { shortDate } from "@/lib/dates";
 import type { BestOutcome } from "@/lib/progress/personalBest";
 import type { GameResult } from "@/game/types/GameTypes";
+import { useGameStore } from "@/stores/gameStore";
+import { LeaderboardPanel } from "./LeaderboardPanel";
 import { useInertBackground } from "./useInertBackground";
 import { cardToBlob, drawResultCard, formatScore, formatTime, playUrl, resultText, type ShareInfo } from "@/lib/share/resultCard";
 
@@ -148,6 +150,7 @@ interface ResultProps {
 
 function ResultScreen({ profile, result, best, onPlayAgain, onQuit }: ResultProps) {
   const [sharing, setSharing] = useState(false);
+  const replay = useGameStore((s) => s.replay);
   // Keeps Tab inside the result dialog; the game view behind it is inert.
   const overlay = useRef<HTMLDivElement>(null);
   useInertBackground(overlay);
@@ -216,8 +219,10 @@ function ResultScreen({ profile, result, best, onPlayAgain, onQuit }: ResultProp
         </div>
 
         <p className="mt-3 text-[10px] text-muted">
-          Rating compares your score with a combo-free full clear of this calendar. Local result: not verified or ranked.
+          Rating compares your score with a combo-free full clear of this calendar.
         </p>
+
+        <LeaderboardPanel profile={profile} mode={result.difficulty} replay={replay} />
 
         <div className="mt-5 flex flex-col gap-3">
           <button type="button" className="btn btn-primary" onClick={onPlayAgain} autoFocus>

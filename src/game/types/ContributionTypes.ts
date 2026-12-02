@@ -29,6 +29,8 @@ export interface ContributionProfile {
   calendar: ContributionCalendar;
   /** True when the calendar was generated locally (demo mode), never for GitHub data. */
   simulated?: boolean;
+  /** Server signature over the calendar (live data only), sent back with leaderboard submissions. */
+  attestation?: string;
 }
 
 export type PowerUpType = "rapid" | "shield" | "double";

@@ -4,7 +4,7 @@ Audit date: 2026-11-28, branch `improvements-deep-dive`. Covers security, produc
 
 **Current state (after the P0 fixes on 2026-11-28):** lint, typecheck, 116 unit tests, production build and 14 Playwright tests pass. `pnpm audit --prod` finds no known vulnerabilities. No secrets are tracked or in git history. The checklist below lists what still stands between this branch and a public launch.
 
-**After the P1 pass (2026-11-28):** lint, typecheck, 130 unit tests, production build and 22 Playwright tests pass. The P1 items left open are owner decisions or Vercel dashboard steps, plus preloading `GameCanvas` on `/play` (needs `GameClient.tsx`).
+**After the P1 pass (2026-11-28):** lint, typecheck, 130 unit tests, production build and 22 Playwright tests pass. The P1 items left open are owner decisions or Vercel dashboard steps.
 
 Priorities:
 
@@ -18,9 +18,9 @@ Priorities:
 
 ### Code and release state
 
-- [ ] **Commit the work.** About 50 changed files on `improvements-deep-dive` are uncommitted.
-- [ ] **Sync with `origin/main`.** It has one commit that is not here (`4f9884c`, a README change). Rebase onto it and expect a small README conflict.
-- [ ] **Open a PR, let CI pass, merge to `main`.** Deploy only from `main`.
+- [x] **Commit the work.** *Done: merged in PRs #1-#3.*
+- [x] **Sync with `origin/main`.** *Done.*
+- [x] **Open a PR, let CI pass, merge to `main`.** Deploy only from `main`.
 
 ### Crashes
 
@@ -43,7 +43,7 @@ Every unseen username costs one GitHub GraphQL call. The token has about 5,000 p
 - [x] **Cache the social image.** *Fixed: real calendars are cached 1 day at the CDN (7 days stale-while-revalidate); placeholders after a GitHub failure 5 minutes.* `/play/<name>/opengraph-image` is dynamic, sends `max-age=0`, has no rate limit, and calls GitHub directly. Every crawler or link-unfurl hit runs a function, renders an image and may spend quota.
   - Fix: pass `headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" }` to `ImageResponse`, or cache the data fetch with `"use cache"` + `cacheLife("hours")`. Read `node_modules/next/dist/docs/` for both first; this Next version differs from older ones.
   - Also make sure a placeholder image shown during a GitHub outage is cached briefly (minutes), not for a day.
-- [ ] **Add rate limits at the edge.** *(Your step: Vercel dashboard → Firewall.)* The in-memory limiter (`src/lib/github/rateLimit.ts`) is per server instance, so on Vercel it is best-effort. Add Vercel Firewall rate-limit rules for `/api/github/*` and `/play/*/opengraph-image`, for example 30 requests per minute per IP.
+- [ ] **Add rate limits at the edge.** *(Your step: Vercel dashboard → Firewall.)* The in-memory limiter (`src/lib/github/rateLimit.ts`) is per server instance, so on Vercel it is best-effort. Add Vercel Firewall rate-limit rules for `/api/github/*` and `/play/*/opengraph-image`, for example 30 requests per minute per IP, and a tighter one for `POST /api/leaderboard` (each submission re-runs the game, up to ~0.3 s of CPU), for example 6 per minute per IP.
 - [x] **Cache "user not found" briefly** *(fixed: in memory and at the CDN, 5 minutes)* (about 5 minutes) in `src/lib/github/contributions.ts`, so bots probing random names don't spend a call each time.
 
 ### Photosensitivity (WCAG 2.3.1, three flashes)
@@ -152,9 +152,9 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
   - Game: use `frameloop="demand"` while paused or on the result screen.
 - [x] **Automatic quality step-down.** *Done: `src/components/game/perfTier.ts`, only for the "Auto" setting; the tier is stored in localStorage (`gitarcade-perf-tier`).* "Auto" picks quality once from device hints, so an integrated-GPU laptop gets bloom at 2× pixel ratio. Watch frame time: if it stays above about 20 ms for 2 s, lower the pixel ratio to 1, then turn bloom off. Remember the result.
 - [x] **Antialias with bloom.** *Done: `antialias` is off when bloom is on (the composer keeps `multisampling={0}`); the landing preview uses `powerPreference: "default"`. If high quality looks jagged on 1× screens, try `multisampling={4}`.* Antialias is on with bloom, but `EffectComposer multisampling={0}` throws the MSAA away (`src/components/game/GameScene.tsx:68`, `src/components/game/GameCanvas.tsx:41`). Set `antialias: false` when bloom is on, or give the composer `multisampling={4}`. Also use `powerPreference: "default"` for the landing preview.
-- [ ] **Smaller first load on /play.** It loads 343 KB gzipped up front; the landing page loads 226 KB. *Now 220 KB on `/play` (no three.js before the canvas) and about 148 KB on `/`, measured as gzipped JS on `next start`. Open: preloading `GameCanvas` on mount.*
+- [x] **Smaller first load on /play.** It loads 343 KB gzipped up front; the landing page loads 226 KB. *Now 220 KB on `/play` (no three.js before the canvas) and about 148 KB on `/`, measured as gzipped JS on `next start`. `GameCanvas` now starts downloading on mount, in parallel with the GitHub fetch.*
   - *Done.* `src/components/game/TagLayer.ts:2` imports three's `Vector3`, which pulls the three core into the first load. Move `shortDate` into a plain util and keep `three` out of the HUD path.
-  - **Open.** Start `import("./GameCanvas")` on mount so it downloads during the GitHub fetch. Needs a change in `GameClient.tsx`, left for after the leaderboard work there.
+  - *Done (`GameClient.tsx`; checked by `e2e/launch.spec.ts`).* Start `import("./GameCanvas")` on mount so it downloads during the GitHub fetch.
   - *Done (`src/components/landing/PreviewCanvas.tsx`, `src/lib/github/username.ts`).* On the landing page, create the engine inside the lazily loaded preview module, and replace zod in `UsernameInput` with the plain regex.
 
 ### Deployment (Vercel)
@@ -164,6 +164,9 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 - [x] **Pin Node.** *Done.* Add `"engines": { "node": "22.x" }` and a `.nvmrc` containing `22`, and bump `@types/node` to `^22` to match CI.
 - [ ] **Set environment variables:**
   - `GITHUB_TOKEN` in Production, and in Preview only if previews need live data. Never prefix it with `NEXT_PUBLIC_`.
+  - `LEADERBOARD_SECRET`: a long random string (`openssl rand -base64 32`), different per environment. Rotating it invalidates calendars served in the last 48 hours for ranking, nothing else.
+  - Leaderboard storage: add an Upstash Redis database (Vercel → Storage, or Marketplace). It sets `KV_REST_API_URL` / `KV_REST_API_TOKEN`; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` work too. Use a separate database for Preview so test runs don't land on the production boards. Watch for `[leaderboard] NOT_CONFIGURED` in the startup logs.
+  - Optional: `LEADERBOARD_ADMIN_TOKEN` (16+ random characters) to remove callsigns, and `LEADERBOARD_BLOCKLIST` for extra blocked words. Keep the admin token out of chat and tickets; rotate it if it leaks.
   - `NEXT_PUBLIC_SITE_URL` set to the final `https://` domain.
 - [ ] **Domain.** Add it in Vercel, set DNS and check HTTPS. Add HSTS `preload` only once the domain is final.
 - [ ] **Firewall rules.** Add the rate limits from P0 in Vercel Firewall.
@@ -172,9 +175,9 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 
 ### Observability
 
-- [ ] **Error reporting.** Add server errors via `onRequestError` in `src/instrumentation.ts`, and client errors with Sentry or similar. WebGL crashes on unusual devices only show up this way.
+- [x] **Error reporting.** *Done without a third-party service: `onRequestError` in `src/instrumentation.ts` logs every server error as a `server_error` JSON line; the error pages and the 3D canvas boundary send `client_error` reports to `/api/client-errors`, which logs them the same way (with a coarse browser name). Your step: add a Vercel Log Drain (or a log-based alert) on those two events so someone hears about them. Sentry can still be added later if you want stack grouping.* Add server errors via `onRequestError` in `src/instrumentation.ts`, and client errors with Sentry or similar. WebGL crashes on unusual devices only show up this way.
 - [ ] **Analytics (optional).** `@vercel/analytics` and `@vercel/speed-insights` are cookieless; if added, mention them in the privacy note.
-- [ ] **API logs.** Log one structured line per API request: username, status, latency, cache hit or miss.
+- [x] **API logs.** *Done: `"event":"api"` lines from `/api/github/contributions` (username, status, error code, latency, in-memory cache hit or miss; CDN hits never reach the function), and `leaderboard_submit` / `leaderboard_read` / `leaderboard_remove` lines from the leaderboard.* Log one structured line per API request: username, status, latency, cache hit or miss.
 
 ---
 
@@ -189,7 +192,8 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 - [ ] `/` loads. The preview runs, and you can enter a username.
 - [ ] `/play/<your-username>` loads real data (no "SIMULATED" badge) and the game plays to the result screen.
 - [ ] `/play/<your-username>?debug=1` on a real laptop and a real phone: write down FPS and p95 frame time. There should be no hitch at the boss entrance or the first hit.
-- [ ] `/demo` works with no network calls to `/api`.
+- [ ] `/demo` loads with no network calls to `/api/github`.
+- [ ] Finish a `/demo` run and a `/play/<you>` run and submit both: each shows "Verified" and a rank, and the board survives a redeploy (it's in Redis, not memory).
 - [ ] Unknown user, an invalid name like `a--b`, and `/play/%E0` all show friendly pages with no 500s.
 - [ ] Response headers: `curl -I https://<domain>/` shows CSP, `X-Frame-Options` and HSTS.
 - [ ] `curl -I "https://<domain>/api/github/contributions?username=<you>"` shows `s-maxage=3600`, and the second call is a CDN hit (`x-vercel-cache: HIT`).

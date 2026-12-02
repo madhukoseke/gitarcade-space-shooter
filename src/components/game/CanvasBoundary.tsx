@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { catchError, type ErrorInfo } from "next/error";
+import { reportClientError } from "@/lib/telemetry/reportError";
 
 interface Props {
   /** Called once when the canvas throws, for example when WebGL can't start. */
@@ -11,6 +12,7 @@ interface Props {
 function Failed({ onFail, error }: Props & { error: unknown }) {
   useEffect(() => {
     console.error("[gitarcade] 3D view failed", error);
+    reportClientError("canvas", error);
     onFail(error);
   }, [error, onFail]);
   return null;

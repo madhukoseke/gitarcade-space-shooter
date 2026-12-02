@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { CONFIG } from "@/game/core/GameConfig";
 import type { GameEngine } from "@/game/core/GameEngine";
+import { ReplayRecorder } from "@/game/replay";
 import type { GameEvent } from "@/game/types/GameTypes";
 import { audio } from "@/lib/audio/AudioManager";
 import { recordResult } from "@/lib/progress/personalBest";
@@ -26,7 +27,10 @@ export function useEngineEvents(engine: GameEngine | null, username: string | un
     const finish = (phase: "VICTORY" | "GAME_OVER") => {
       const result = engine.result();
       const best = username ? recordResult(username, engine.mode, result) : null;
-      store().setResult(result, best);
+      // Runs longer than the replay limit can't be verified, so they can't be ranked.
+      const recorder = engine.recorder;
+      const replay = recorder instanceof ReplayRecorder && !recorder.overflow ? recorder.finish(engine) : null;
+      store().setResult(result, best, replay);
       store().setPhase(phase);
     };
 

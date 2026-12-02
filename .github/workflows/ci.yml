@@ -48,3 +48,38 @@ jobs:
 
       - name: End-to-end tests
         run: pnpm test:e2e
+
+  # Leaderboard scores are verified by re-running replays in Node (V8). A run
+  # recorded in Safari or Firefox must reproduce bit for bit, so the replay
+  # test also runs in WebKit and Firefox.
+  replay-engines:
+    name: Replay determinism (WebKit, Firefox)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps webkit firefox
+
+      # Firefox runs headed under Xvfb: headless Firefox has no WebGL without a GPU.
+      - name: Replay test in WebKit and Firefox
+        run: xvfb-run -a pnpm test:e2e e2e/replay.spec.ts --project webkit --project firefox
+        env:
+          E2E_ALL_BROWSERS: "1"
+          E2E_FIREFOX_HEADED: "1"

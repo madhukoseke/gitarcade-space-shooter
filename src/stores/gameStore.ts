@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { canTransition, type GamePhase } from "@/game/core/GamePhase";
 import type { ContributionProfile } from "@/game/types/ContributionTypes";
+import type { Replay } from "@/game/replay";
 import type { GameResult, HudSnapshot } from "@/game/types/GameTypes";
 import type { BestOutcome } from "@/lib/progress/personalBest";
 
@@ -24,6 +25,8 @@ interface GameStore {
   result: GameResult | null;
   /** Personal-best comparison for the finished run. */
   best: BestOutcome | null;
+  /** Recording of the finished run, for leaderboard submission. Null when the run can't be ranked. */
+  replay: Replay | null;
   banner: Banner | null;
   introStage: "briefing" | "running";
   /** Incremented on each player hit so the HUD can replay its damage cue. */
@@ -33,7 +36,7 @@ interface GameStore {
   setProfile: (profile: ContributionProfile | null) => void;
   setError: (error: LoadError | null) => void;
   setHud: (hud: HudSnapshot) => void;
-  setResult: (result: GameResult | null, best?: BestOutcome | null) => void;
+  setResult: (result: GameResult | null, best?: BestOutcome | null, replay?: Replay | null) => void;
   showBanner: (title: string, subtitle?: string, tone?: Banner["tone"]) => void;
   clearBanner: (id: number) => void;
   setIntroStage: (stage: "briefing" | "running") => void;
@@ -58,6 +61,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   hud: null,
   result: null,
   best: null,
+  replay: null,
   banner: null,
   introStage: "briefing",
   damageTick: 0,
@@ -78,7 +82,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   setHud: (hud) => {
     if (!hudEqual(get().hud, hud)) set({ hud });
   },
-  setResult: (result, best = null) => set({ result, best }),
+  setResult: (result, best = null, replay = null) => set({ result, best, replay }),
   showBanner: (title, subtitle, tone = "info") =>
     set({ banner: { id: ++bannerId, title, subtitle, tone } }),
   clearBanner: (id) => {
@@ -94,6 +98,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       hud: null,
       result: null,
       best: null,
+      replay: null,
       banner: null,
       introStage: "briefing",
       damageTick: 0,
