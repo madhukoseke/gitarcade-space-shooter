@@ -53,6 +53,12 @@ pnpm exec playwright install webkit firefox   # once
 E2E_ALL_BROWSERS=1 pnpm test:e2e e2e/replay.spec.ts --project webkit --project firefox
 ```
 
+Headless Firefox has no WebGL on a machine without a GPU (the game shows its "3D graphics unavailable" screen). On Linux without a GPU, run it headed under a virtual display, as CI does:
+
+```bash
+E2E_ALL_BROWSERS=1 E2E_FIREFOX_HEADED=1 xvfb-run -a pnpm test:e2e e2e/replay.spec.ts --project webkit --project firefox
+```
+
 `e2e/leaderboard.spec.ts` (real server, in-memory store):
 
 - A run ended through the debug handle can't be reproduced, so it isn't ranked and the form locks.

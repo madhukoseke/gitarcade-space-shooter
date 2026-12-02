@@ -33,6 +33,10 @@ export default defineConfig({
             ...devices[name === "webkit" ? "Desktop Safari" : "Desktop Firefox"],
             viewport: { width: 1280, height: 720 },
             permissions: [],
+            // Headless Firefox has no WebGL without a GPU, so the game shows its fallback
+            // screen. Headed Firefox under Xvfb gets software WebGL (llvmpipe); CI sets
+            // E2E_FIREFOX_HEADED=1 and runs inside `xvfb-run`.
+            headless: name === "firefox" ? process.env.E2E_FIREFOX_HEADED !== "1" : true,
             launchOptions: { args: [] },
           },
         }))
