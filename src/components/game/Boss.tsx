@@ -65,6 +65,9 @@ export function Boss() {
     [blocks],
   );
 
+  // The materials are created here, not by JSX, so R3F won't dispose them on unmount.
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
+
   // Compile the boss materials up front so its entrance doesn't stall on shader compilation.
   useEffect(() => {
     const g = group.current;

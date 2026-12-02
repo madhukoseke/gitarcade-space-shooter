@@ -216,9 +216,9 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 - [ ] **Fewer per-frame allocations:**
   - drive the joystick knob through a ref instead of React state (`src/components/ui/TouchControls.tsx:21`);
   - replace the `forEach` closures in render loops with `for` loops.
-- [ ] **Orientation change.** Pause on orientation change mid-run, or rebuild the arena on restart.
-- [ ] **Hidden tab during countdown.** Hold the READY countdown while the tab is hidden, and pause on window blur.
-- [ ] **Dispose boss materials** on unmount (`src/components/game/Boss.tsx:51-65`).
+- [x] **Orientation change.** *Done: rotating to the other orientation mid-run pauses (`GameClient.tsx`). Rebuilding the arena on restart is still open: it means re-creating the engine and the canvas.* Pause on orientation change mid-run, or rebuild the arena on restart.
+- [x] **Hidden tab during countdown.** *Done: the countdown holds while the tab is hidden or the window unfocused and restarts on return (`ReadyOverlay.tsx`); a run pauses on window blur. Covered by `e2e/robustness.spec.ts`.* Hold the READY countdown while the tab is hidden, and pause on window blur.
+- [x] **Dispose boss materials** on unmount (`src/components/game/Boss.tsx:51-65`). *Done.*
 - [ ] **Keyboard on difficulty picker.** Add arrow-key support (or use native radio inputs) on the difficulty picker.
 - [ ] **Control borders.** Raise border contrast on inputs and controls to 3:1 (`--line` is 1.39:1 today), and use at least 11–12 px text for labels.
 - [ ] **Rate-limit message.** Pass GitHub's rate-limit reset time through to the "rate limited" message.
