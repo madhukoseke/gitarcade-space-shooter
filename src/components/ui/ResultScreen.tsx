@@ -89,7 +89,7 @@ function SharePanel({ info }: { info: ShareInfo }) {
       <p className="mt-2 min-h-4 text-center text-[11px] text-neon" role="status" aria-live="polite">
         {status}
       </p>
-      <pre className="mt-1 select-text whitespace-pre-wrap rounded bg-black/40 p-2 text-left text-[10px] text-muted">{resultText(info)}</pre>
+      <pre className="mt-1 select-text whitespace-pre-wrap rounded bg-black/40 p-2 text-left text-[11px] text-muted">{resultText(info)}</pre>
     </div>
   );
 }
@@ -182,7 +182,7 @@ function ResultScreen({ profile, result, best, onPlayAgain, onQuit }: ResultProp
         </h2>
         {result.victory ? <p className="mt-1 text-xs text-muted">Merge Conflict resolved.</p> : null}
         <p className="mt-3 font-bold text-cyan">@{username}</p>
-        {simulated ? <p className="text-[10px] font-bold tracking-widest text-amber">SIMULATED DATA</p> : null}
+        {simulated ? <p className="text-[11px] font-bold tracking-widest text-amber">SIMULATED DATA</p> : null}
 
         {best ? (
           <p className="mt-2 text-xs" data-testid="best-line">
@@ -215,10 +215,10 @@ function ResultScreen({ profile, result, best, onPlayAgain, onQuit }: ResultProp
               Busiest day destroyed: {shortDate(busiest.date)} ({busiest.count} contributions)
             </p>
           ) : null}
-          <p className="mt-1 text-[10px] text-muted">Filled: destroyed · Outlined: survived</p>
+          <p className="mt-1 text-[11px] text-muted">Filled: destroyed · Outlined: survived</p>
         </div>
 
-        <p className="mt-3 text-[10px] text-muted">
+        <p className="mt-3 text-[11px] text-muted">
           Rating compares your score with a combo-free full clear of this calendar.
         </p>
 

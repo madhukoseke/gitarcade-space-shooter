@@ -81,7 +81,7 @@ export function BoardView({ target }: { target: BoardTarget }) {
             onClick={() => setMode(m)}
             onKeyDown={(e) => onTabKey(e, i)}
             className={`min-h-11 rounded-md border px-2 text-xs font-bold tracking-widest ${
-              mode === m ? "border-neon bg-neon/10 text-text" : "border-line text-muted hover:text-text"
+              mode === m ? "border-neon bg-neon/10 text-text" : "border-edge text-muted hover:text-text"
             }`}
           >
             {CONFIG.difficultyModes[m].label.toUpperCase()}

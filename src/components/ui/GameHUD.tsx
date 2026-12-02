@@ -12,7 +12,7 @@ function Meter({ label, value, max, color, emptyNote }: { label: string; value: 
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return (
     <div className="flex items-center gap-2">
-      <span className="w-14 text-[10px] tracking-widest text-muted">{label}</span>
+      <span className="w-14 text-[11px] tracking-widest text-muted">{label}</span>
       <div
         className="h-2.5 w-24 overflow-hidden rounded-sm border border-line bg-black/50 sm:w-36"
         role="progressbar"
@@ -117,20 +117,25 @@ export function GameHUD({ profile, weeksPerSector, reducedEffects, onPause }: Hu
         <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">
           <div className="min-w-0">
             <p className="truncate font-bold text-cyan">@{profile.username}</p>
-            {profile.simulated ? <p className="text-[10px] font-bold tracking-widest text-amber">SIMULATED DATA</p> : null}
+            {profile.simulated ? (
+              // The column is narrow on phones: a shorter label keeps it on one line at 11px.
+              <p className="whitespace-nowrap text-[11px] font-bold tracking-widest text-amber">
+                SIMULATED<span className="hidden sm:inline"> DATA</span>
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-col items-center gap-1">
             <p className="display whitespace-nowrap text-xs font-bold text-text sm:text-sm">
               {hud.bossActive ? "BOSS" : `SECTOR ${pad2(hud.sectorIndex + 1)}/${pad2(hud.sectorCount)}`}
             </p>
             {hud.sectorSynthetic && !hud.bossActive ? (
-              <p className="text-[10px] tracking-widest text-amber">NO ACTIVITY · GENERATED PATROL</p>
+              <p className="text-[11px] tracking-widest text-amber">NO ACTIVITY · GENERATED PATROL</p>
             ) : null}
             {!hud.bossActive ? <Minimap profile={profile} sectorIndex={hud.sectorIndex} weeksPerSector={weeksPerSector} /> : null}
           </div>
           <div className="flex items-start justify-end gap-3">
             <p className="display whitespace-nowrap text-xs font-bold text-text sm:text-sm" aria-label={`Score ${hud.score}`}>
-              <span className="mr-2 hidden text-[10px] text-muted sm:inline">SCORE</span>
+              <span className="mr-2 hidden text-[11px] text-muted sm:inline">SCORE</span>
               <span className="tabular-nums">{formatScore(hud.score).padStart(7, "0")}</span>
             </p>
             <MuteButton />
@@ -143,7 +148,7 @@ export function GameHUD({ profile, weeksPerSector, reducedEffects, onPause }: Hu
         <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
           <div className="flex flex-col gap-1">
             <p aria-label={`Lives: ${hud.lives}`}>
-              <span className="mr-2 text-[10px] tracking-widest text-muted">LIVES</span>
+              <span className="mr-2 text-[11px] tracking-widest text-muted">LIVES</span>
               <span className="text-danger" aria-hidden>
                 {"♥ ".repeat(Math.max(0, hud.lives))}
               </span>
@@ -154,13 +159,13 @@ export function GameHUD({ profile, weeksPerSector, reducedEffects, onPause }: Hu
           </div>
           <p className={`display text-sm font-bold ${hud.multiplier > 1 ? "text-amber" : "text-muted"}`}>
             COMBO ×{hud.multiplier}
-            {hud.combo > 0 ? <span className="ml-2 text-[10px] font-normal text-muted">{hud.combo} kills</span> : null}
+            {hud.combo > 0 ? <span className="ml-2 text-[11px] font-normal text-muted">{hud.combo} kills</span> : null}
           </p>
         </div>
 
         {hud.bossActive ? (
           <div className="mx-auto mt-3 w-full max-w-xl">
-            <div className="mb-1 flex justify-between text-[10px] tracking-widest">
+            <div className="mb-1 flex justify-between text-[11px] tracking-widest">
               <span className="display font-bold text-danger">MERGE CONFLICT</span>
               <span className="text-muted">
                 PHASE {hud.bossPhase}/3 · {hud.bossHp}%

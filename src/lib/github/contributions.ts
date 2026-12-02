@@ -48,8 +48,12 @@ export function isContributionCached(username: string, now: number = Date.now())
   return !!hit && hit.expires > now;
 }
 
+/** While GitHub says the token is rate-limited, don't spend requests finding that out again. */
+let blockedUntil = 0;
+
 export function clearContributionCache(): void {
   cache.clear();
+  blockedUntil = 0;
 }
 
 function remember(key: string, entry: CacheEntry): void {
@@ -68,7 +72,8 @@ export interface GetOptions extends FetchOptions {
 /**
  * Returns a user's normalized contribution calendar. Successful results are
  * cached in memory for an hour and unknown users for five minutes; other
- * failures (outages, rate limits, timeouts) are never cached.
+ * failures (outages, timeouts) are never cached. A rate limit blocks new
+ * lookups on this instance until GitHub's reset time; cached ones still work.
  */
 export async function getContributions(username: string, options: GetOptions): Promise<ContributionProfile> {
   const now = options.now ?? Date.now;
@@ -79,12 +84,20 @@ export async function getContributions(username: string, options: GetOptions): P
     return hit.profile;
   }
 
+  if (blockedUntil > now()) {
+    const wait = Math.ceil((blockedUntil - now()) / 1000);
+    throw new GitHubError("RATE_LIMITED", "GitHub API rate limit reached (waiting for reset)", wait);
+  }
+
   let user: GitHubUser;
   try {
     user = await fetchContributionCalendar(username, options);
   } catch (error) {
     if (error instanceof GitHubError && error.code === "NOT_FOUND") {
       remember(key, { expires: now() + NOT_FOUND_TTL_MS, error });
+    }
+    if (error instanceof GitHubError && error.code === "RATE_LIMITED" && error.retryAfterSeconds) {
+      blockedUntil = now() + error.retryAfterSeconds * 1000;
     }
     throw error;
   }

@@ -31,7 +31,7 @@ function Joystick({ input }: { input: InputManager }) {
 
   return (
     <div
-      className="pointer-events-auto relative h-36 w-36 touch-none rounded-full border border-line bg-white/5"
+      className="pointer-events-auto relative h-36 w-36 touch-none rounded-full border border-edge bg-white/5"
       role="application"
       aria-label="Virtual joystick: drag to move the ship"
       onPointerDown={(e) => {
@@ -87,19 +87,19 @@ export function TouchControls({ input, stormReady, autoFire }: { input: InputMan
           label="STORM"
           hint="Code Storm special attack"
           onChange={(d) => input.setButton("special", d)}
-          className={`h-14 w-14 text-[10px] ${stormReady ? "border-neon bg-neon/25 text-neon" : "border-line bg-white/5 text-muted"}`}
+          className={`h-14 w-14 text-[11px] ${stormReady ? "border-neon bg-neon/25 text-neon" : "border-edge bg-white/5 text-muted"}`}
         />
         <HoldButton
           label="DASH"
           hint="Dash"
           onChange={(d) => input.setButton("dash", d)}
-          className="h-14 w-14 border-line bg-white/5 text-[10px] text-text"
+          className="h-14 w-14 border-edge bg-white/5 text-[11px] text-text"
         />
         <HoldButton
           label="PLASMA"
           hint="Plasma Blast"
           onChange={(d) => input.setButton("plasma", d)}
-          className="h-14 w-14 border-line bg-white/5 text-[10px] text-text"
+          className="h-14 w-14 border-edge bg-white/5 text-[11px] text-text"
         />
         <HoldButton
           label={autoFire ? "AUTO" : "FIRE"}

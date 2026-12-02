@@ -167,14 +167,14 @@ export function LeaderboardPanel({ profile, mode, replay }: LeaderboardPanelProp
               disabled={sending || done || refused}
               aria-describedby={hintId}
               aria-invalid={callsign && !normalized ? true : undefined}
-              className="h-11 min-w-0 flex-1 rounded-md border border-line bg-black/50 px-3 text-sm uppercase text-text placeholder:text-muted focus:border-cyan disabled:opacity-60"
+              className="h-11 min-w-0 flex-1 rounded-md border border-edge bg-black/50 px-3 text-sm uppercase text-text placeholder:text-muted focus:border-cyan disabled:opacity-60"
               placeholder="ACE"
             />
             <button type="submit" className="btn btn-primary" disabled={!normalized || sending || done || refused}>
               {sending ? "Verifying…" : done ? "Submitted" : refused ? "Not ranked" : "Submit score"}
             </button>
           </div>
-          <p id={hintId} className="text-[10px] text-muted">
+          <p id={hintId} className="text-[11px] text-muted">
             2-12 letters, digits, - or _. Shown publicly. Your run is replayed on the server before it&apos;s ranked.
           </p>
         </form>

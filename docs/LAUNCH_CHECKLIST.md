@@ -219,10 +219,10 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 - [x] **Orientation change.** *Done: rotating to the other orientation mid-run pauses (`GameClient.tsx`). Rebuilding the arena on restart is still open: it means re-creating the engine and the canvas.* Pause on orientation change mid-run, or rebuild the arena on restart.
 - [x] **Hidden tab during countdown.** *Done: the countdown holds while the tab is hidden or the window unfocused and restarts on return (`ReadyOverlay.tsx`); a run pauses on window blur. Covered by `e2e/robustness.spec.ts`.* Hold the READY countdown while the tab is hidden, and pause on window blur.
 - [x] **Dispose boss materials** on unmount (`src/components/game/Boss.tsx:51-65`). *Done.*
-- [ ] **Keyboard on difficulty picker.** Add arrow-key support (or use native radio inputs) on the difficulty picker.
-- [ ] **Control borders.** Raise border contrast on inputs and controls to 3:1 (`--line` is 1.39:1 today), and use at least 11–12 px text for labels.
-- [ ] **Rate-limit message.** Pass GitHub's rate-limit reset time through to the "rate limited" message.
-- [ ] **Private contributions.** Add an FAQ line: private contributions count only if "Include private contributions" is on in the user's GitHub profile.
+- [x] **Keyboard on difficulty picker.** Add arrow-key support (or use native radio inputs) on the difficulty picker. *Done: radio-group pattern in `Briefing.tsx` (one tab stop, arrow keys move and select).*
+- [x] **Control borders.** Raise border contrast on inputs and controls to 3:1 (`--line` is 1.39:1 today), and use at least 11–12 px text for labels. *Done: new `--edge` token (about 3.6:1 on the panel) on buttons, inputs, selects, tabs, the difficulty picker, touch controls and the volume track; `--line` stays for dividers. Labels raised from 10 to 11 px (except the debug overlay and floating kill tags).*
+- [x] **Rate-limit message.** Pass GitHub's rate-limit reset time through to the "rate limited" message. *Done: the reset time comes from `retry-after` / `x-ratelimit-reset`; the message says "about N minutes", the response sends `Retry-After`, and the instance stops calling GitHub until the reset.*
+- [x] **Private contributions.** Add an FAQ line: private contributions count only if "Include private contributions" is on in the user's GitHub profile. *Done: in the How to play dialog, with a note on the one-hour cache and on leaderboards.*
 - [ ] **Phase 4 features:** year picker, music, boss variants.
 
 ## Already in good shape

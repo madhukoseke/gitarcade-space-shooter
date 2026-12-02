@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { CONFIG } from "@/game/core/GameConfig";
 import type { ContributionProfile, PeakDay } from "@/game/types/ContributionTypes";
@@ -37,6 +37,16 @@ export function Briefing({
   profile, sectorCount, running, touch, difficulty, autoFire, peak, onDifficulty, onLaunch, onSkip,
 }: BriefingProps) {
   const best = useMemo(() => loadBest(profile.username, difficulty), [profile.username, difficulty]);
+  const radios = useRef<(HTMLButtonElement | null)[]>([]);
+  // Radio group keyboard pattern: one tab stop, arrow keys move and select.
+  const onRadioKey = (event: KeyboardEvent, index: number) => {
+    const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + MODES.length) % MODES.length;
+    onDifficulty(MODES[next]);
+    radios.current[next]?.focus();
+  };
   if (running) {
     return (
       <div className="safe-pad absolute inset-x-0 bottom-0 z-20 flex justify-center gap-2 pb-8">
@@ -59,9 +69,9 @@ export function Briefing({
         <div className="flex items-center gap-4">
           {profile.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- remote avatar; no image optimisation config needed
-            <img src={profile.avatarUrl} alt="" width={52} height={52} className="h-13 w-13 rounded-full border border-line" referrerPolicy="no-referrer" />
+            <img src={profile.avatarUrl} alt="" width={52} height={52} className="h-13 w-13 shrink-0 rounded-full border border-line" referrerPolicy="no-referrer" />
           ) : (
-            <div className="display flex h-13 w-13 items-center justify-center rounded-full border border-line text-neon" aria-hidden>
+            <div className="display flex h-13 w-13 shrink-0 items-center justify-center rounded-full border border-line text-neon" aria-hidden>
               {profile.username.slice(0, 1)}
             </div>
           )}
@@ -75,7 +85,7 @@ export function Briefing({
             </p>
           </div>
           {profile.simulated ? (
-            <span className="ml-auto shrink-0 rounded border border-amber px-2 py-1 text-[10px] font-bold tracking-widest text-amber">
+            <span className="ml-auto shrink-0 rounded border border-amber px-2 py-1 text-[11px] font-bold tracking-widest text-amber">
               SIMULATED DATA
             </span>
           ) : null}
@@ -97,24 +107,29 @@ export function Briefing({
         ) : null}
 
         <fieldset className="mt-4 short:mt-2">
-          <legend className="mb-2 text-[10px] tracking-widest text-muted">DIFFICULTY</legend>
+          <legend className="mb-2 text-[11px] tracking-widest text-muted">DIFFICULTY</legend>
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Difficulty">
-            {MODES.map((mode) => (
+            {MODES.map((mode, i) => (
               <button
                 key={mode}
+                ref={(el) => {
+                  radios.current[i] = el;
+                }}
                 type="button"
                 role="radio"
                 aria-checked={difficulty === mode}
+                tabIndex={difficulty === mode ? 0 : -1}
                 onClick={() => onDifficulty(mode)}
+                onKeyDown={(e) => onRadioKey(e, i)}
                 className={`pointer-events-auto rounded-md border px-2 py-2 text-left text-xs ${
-                  difficulty === mode ? "border-neon bg-neon/10 text-text" : "border-line text-muted hover:text-text"
+                  difficulty === mode ? "border-neon bg-neon/10 text-text" : "border-edge text-muted hover:text-text"
                 }`}
               >
                 <span className="display block text-[11px] font-bold">
                   {difficulty === mode ? "● " : "○ "}
                   {CONFIG.difficultyModes[mode].label}
                 </span>
-                <span className="block text-[10px] text-muted">{MODE_NOTES[mode]}</span>
+                <span className="block text-[11px] text-muted">{MODE_NOTES[mode]}</span>
               </button>
             ))}
           </div>
@@ -143,7 +158,7 @@ export function Briefing({
             {canRank(profile) ? (
               <Link
                 href={leaderboardPath({ username: profile.username, demo: !!profile.simulated })}
-                className="pointer-events-auto mt-1 inline-block text-cyan underline underline-offset-4 hover:text-text"
+                className="pointer-events-auto mt-1 block w-fit text-cyan underline underline-offset-4 hover:text-text"
               >
                 Leaderboard
               </Link>

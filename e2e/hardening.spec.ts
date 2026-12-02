@@ -116,3 +116,23 @@ test("landscape phone: the briefing fits and scrolls", async ({ browser }) => {
   await expect(page.getByRole("button", { name: "Launch" })).toBeInViewport();
   await context.close();
 });
+
+test("the difficulty picker is a radio group: one tab stop, arrow keys select", async ({ page }) => {
+  await page.goto("/demo");
+  const normal = page.getByRole("radio", { name: /Normal/ });
+  await expect(normal).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radio", { name: /Hard/ })).toHaveAttribute("tabindex", "-1");
+  await normal.focus();
+  await page.keyboard.press("ArrowRight");
+  const hard = page.getByRole("radio", { name: /Hard/ });
+  await expect(hard).toBeFocused();
+  await expect(hard).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("ArrowRight"); // wraps around
+  await expect(page.getByRole("radio", { name: /Relaxed/ })).toHaveAttribute("aria-checked", "true");
+});
+
+test("How to play explains private contributions", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "How to play" }).click();
+  await expect(page.getByText(/Include private contributions on my profile/)).toBeVisible();
+});

@@ -52,6 +52,15 @@ export function HowToPlay() {
           <li>Power-ups: Rapid Fire (chevrons), Shield Recharge (ring), Double Laser (twin bars).</li>
           <li>Kills charge Code Storm. At 100% it damages every nearby enemy and clears bullets.</li>
         </ul>
+        <h3 className="display mt-5 text-xs font-bold text-cyan">Your battlefield</h3>
+        <ul className="mt-2 grid list-disc gap-1 pl-4 text-xs text-muted">
+          <li>
+            Private contributions only show up if &ldquo;Include private contributions on my profile&rdquo; is turned on in
+            your GitHub profile settings. Otherwise those days are empty here too.
+          </li>
+          <li>The calendar is fetched at most once an hour, so very recent activity can take a while to appear.</li>
+          <li>Leaderboards are per battlefield and difficulty. Each run is replayed on the server before it&apos;s ranked.</li>
+        </ul>
         <div className="mt-6 text-right">
           <button type="button" className="btn" onClick={() => dialog.current?.close()} autoFocus>
             Close

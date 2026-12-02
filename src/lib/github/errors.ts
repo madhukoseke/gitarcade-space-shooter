@@ -19,3 +19,15 @@ export const API_ERRORS: Record<ApiErrorCode, ErrorInfo> = {
   MALFORMED: { status: 502, message: "GitHub sent data we couldn't read. Try again, or play the demo." },
   NETWORK: { status: 0, message: "Network problem. Check your connection, or play the demo." },
 };
+
+/** "about 3 minutes" for a wait in seconds. */
+export function waitText(seconds: number): string {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return `about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+}
+
+/** The rate-limit message with GitHub's reset time, when known. */
+export function rateLimitedMessage(retryAfterSeconds?: number): string {
+  if (!retryAfterSeconds) return API_ERRORS.RATE_LIMITED.message;
+  return `GitHub is rate-limiting requests right now. Try again in ${waitText(retryAfterSeconds)}, or play the demo.`;
+}

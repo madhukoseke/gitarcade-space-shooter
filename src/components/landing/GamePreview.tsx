@@ -72,7 +72,7 @@ export function GamePreview() {
         ) : (
           <PreviewPoster />
         )}
-        <span className="pointer-events-none absolute left-3 top-3 rounded border border-amber/70 bg-black/60 px-2 py-0.5 text-[10px] font-bold tracking-widest text-amber">
+        <span className="pointer-events-none absolute left-3 top-3 rounded border border-amber/70 bg-black/60 px-2 py-0.5 text-[11px] font-bold tracking-widest text-amber">
           PREVIEW · SIMULATED DATA
         </span>
       </div>
