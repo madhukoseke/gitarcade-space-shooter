@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { CONFIG } from "@/game/core/GameConfig";
 import type { Replay } from "@/game/replay";
 import type { ContributionProfile } from "@/game/types/ContributionTypes";
 import type { DifficultyMode } from "@/game/types/GameTypes";
 import { CALLSIGN_MAX, normalizeCallsign } from "@/lib/leaderboard/callsign";
-import { canRank, fetchBoard, LeaderboardRequestError, submitScore } from "@/lib/leaderboard/client";
+import { canRank, fetchBoard, LeaderboardRequestError, leaderboardPath, submitScore } from "@/lib/leaderboard/client";
 import type { RankedEntry, SubmitResponse } from "@/lib/leaderboard/types";
 import { formatScore } from "@/lib/share/resultCard";
 
@@ -182,6 +183,11 @@ export function LeaderboardPanel({ profile, mode, replay }: LeaderboardPanelProp
       )}
       <p className="mt-2 min-h-4 text-center text-[11px] text-neon" role="status" aria-live="polite" data-testid="leaderboard-status">
         {submit.status === "done" ? outcomeText(submit.outcome) : submit.status === "error" ? <span className="text-danger">{submit.message}</span> : null}
+      </p>
+      <p className="mt-1 text-center text-[11px]">
+        <Link href={leaderboardPath({ username: profile.username, demo: !!profile.simulated })} className="text-cyan underline underline-offset-4 hover:text-text">
+          Full leaderboard (all difficulties)
+        </Link>
       </p>
     </section>
   );

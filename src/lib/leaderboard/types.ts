@@ -2,8 +2,10 @@ import type { DifficultyMode } from "@/game/types/GameTypes";
 
 /** Entries kept per board. Lower scores fall off the bottom. */
 export const BOARD_SIZE = 100;
-/** Entries returned to the client. */
+/** Entries returned to the client by default (result screen). */
 export const TOP_LIMIT = 10;
+/** Most entries one GET may ask for (leaderboard page). */
+export const PAGE_LIMIT = 50;
 
 /** One ranked run. Only server-computed values: nothing here is taken from the client's claim. */
 export interface LeaderboardEntry {

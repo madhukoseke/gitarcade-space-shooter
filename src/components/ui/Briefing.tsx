@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import { CONFIG } from "@/game/core/GameConfig";
 import type { ContributionProfile, PeakDay } from "@/game/types/ContributionTypes";
 import type { DifficultyMode } from "@/game/types/GameTypes";
 import { shortDate } from "@/lib/dates";
+import { canRank, leaderboardPath } from "@/lib/leaderboard/client";
 import { formatScore } from "@/lib/share/resultCard";
 import { loadBest } from "@/lib/progress/personalBest";
 import { ControlsList } from "./ControlsList";
@@ -137,6 +139,14 @@ export function Briefing({
               <span className="block text-text" data-testid="briefing-best">
                 Your best ({CONFIG.difficultyModes[difficulty].label}): {formatScore(best.score)} · {best.rating}
               </span>
+            ) : null}
+            {canRank(profile) ? (
+              <Link
+                href={leaderboardPath({ username: profile.username, demo: !!profile.simulated })}
+                className="pointer-events-auto mt-1 inline-block text-cyan underline underline-offset-4 hover:text-text"
+              >
+                Leaderboard
+              </Link>
             ) : null}
           </p>
           <div className="flex shrink-0 items-center gap-2">

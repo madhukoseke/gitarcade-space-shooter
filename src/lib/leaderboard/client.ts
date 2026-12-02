@@ -35,9 +35,29 @@ export function canRank(profile: ContributionProfile): boolean {
   return !!profile.simulated || !!profile.attestation;
 }
 
-export function fetchBoard(profile: ContributionProfile, mode: DifficultyMode, signal?: AbortSignal): Promise<BoardResponse> {
-  const params = new URLSearchParams(profile.simulated ? { demo: "1", mode } : { username: profile.username, mode });
+/** A battlefield's board: a GitHub login, or the demo. */
+export interface BoardTarget {
+  username: string;
+  demo: boolean;
+}
+
+export function fetchBoardFor(
+  { username, demo }: BoardTarget,
+  mode: DifficultyMode,
+  { limit, signal }: { limit?: number; signal?: AbortSignal } = {},
+): Promise<BoardResponse> {
+  const params = new URLSearchParams(demo ? { demo: "1", mode } : { username, mode });
+  if (limit) params.set("limit", String(limit));
   return request<BoardResponse>(`/api/leaderboard?${params}`, { signal });
+}
+
+export function fetchBoard(profile: ContributionProfile, mode: DifficultyMode, signal?: AbortSignal): Promise<BoardResponse> {
+  return fetchBoardFor({ username: profile.username, demo: !!profile.simulated }, mode, { signal });
+}
+
+/** Page path for a battlefield's leaderboard. */
+export function leaderboardPath({ username, demo }: BoardTarget): string {
+  return demo ? "/demo/leaderboard" : `/play/${encodeURIComponent(username)}/leaderboard`;
 }
 
 export function submitScore(profile: ContributionProfile, replay: Replay, callsign: string): Promise<SubmitResponse> {

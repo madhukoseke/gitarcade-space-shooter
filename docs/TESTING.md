@@ -65,6 +65,8 @@ E2E_ALL_BROWSERS=1 E2E_FIREFOX_HEADED=1 xvfb-run -a pnpm test:e2e e2e/replay.spe
 - A finished bot run recorded in Node is submitted through the result screen, verified, ranked and highlighted; the callsign is remembered.
 - Mocked live data has no server signature, so the result screen says ranking isn't available.
 
+`e2e/board.spec.ts`: the demo leaderboard page lists verified runs per difficulty (arrow keys switch tabs, the player's callsign is highlighted), the briefing links to a profile's board, and an invalid name is not found.
+
 `e2e/no-webgl.spec.ts` runs Chromium with WebGL disabled:
 
 - The landing page keeps the static poster and the username form still works.

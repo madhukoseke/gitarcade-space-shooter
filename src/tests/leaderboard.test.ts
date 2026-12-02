@@ -310,6 +310,17 @@ describe("/api/leaderboard", () => {
     }
   });
 
+  it("returns up to 50 entries when asked, and rejects bad limits", async () => {
+    const store = leaderboardStore()!;
+    for (let i = 0; i < 60; i++) await store.submit(boardKey("many", "hard", false), entry(`P${i}`, 1000 + i), 100);
+    const read = async (q: string) => get(`?username=many&mode=hard${q}`, "10.1.6.1");
+    expect((await (await read("")).json()).entries).toHaveLength(10);
+    const page = await (await read("&limit=50")).json();
+    expect(page.entries).toHaveLength(50);
+    expect(page.entries[0]).toMatchObject({ rank: 1, callsign: "P59" });
+    for (const bad of ["&limit=0", "&limit=51", "&limit=2.5", "&limit=x"]) expect((await read(bad)).status).toBe(400);
+  });
+
   it("rate-limits submissions per client", async () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     let last = await post({}, "10.1.4.1");
