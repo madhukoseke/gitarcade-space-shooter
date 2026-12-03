@@ -9,7 +9,7 @@ import { boardKey, StoreError } from "@/lib/leaderboard/store";
 import { MAX_SUBMIT_BYTES, submitRun, SubmitError } from "@/lib/leaderboard/submit";
 import { readBody } from "@/lib/server/body";
 import { elapsed, logEvent } from "@/lib/server/log";
-import { LEADERBOARD_ERRORS, TOP_LIMIT, type BoardResponse, type LeaderboardErrorCode } from "@/lib/leaderboard/types";
+import { LEADERBOARD_ERRORS, PAGE_LIMIT, TOP_LIMIT, type BoardResponse, type LeaderboardErrorCode } from "@/lib/leaderboard/types";
 
 // Verifying a submission re-runs the whole game (up to ~0.3 s of CPU), so
 // submissions get a much tighter budget than reads. Per instance; add an edge
@@ -23,7 +23,7 @@ function errorResponse(code: LeaderboardErrorCode, headers?: Record<string, stri
   return NextResponse.json({ error: { code, message: info.message } }, { status: info.status, headers: { "Cache-Control": "no-store", ...headers } });
 }
 
-/** GET /api/leaderboard?username=<login>&mode=<relaxed|normal|hard>[&demo=1] */
+/** GET /api/leaderboard?username=<login>&mode=<relaxed|normal|hard>[&demo=1][&limit=1-50] */
 export async function GET(request: NextRequest) {
   const limit = readLimiter.check(clientKey(request.headers));
   if (!limit.allowed) return errorResponse("TOO_MANY_REQUESTS", { "Retry-After": String(limit.retryAfterSeconds) });
@@ -32,12 +32,16 @@ export async function GET(request: NextRequest) {
   const demo = params.get("demo") === "1";
   const username = demo ? DEMO_USERNAME : (params.get("username") ?? "");
   const mode = params.get("mode") as DifficultyMode;
-  if (!USERNAME_PATTERN.test(username) || !MODES.includes(mode)) return errorResponse("INVALID");
+  const limitParam = params.get("limit");
+  const count = limitParam === null ? TOP_LIMIT : Number(limitParam);
+  if (!USERNAME_PATTERN.test(username) || !MODES.includes(mode) || !Number.isInteger(count) || count < 1 || count > PAGE_LIMIT) {
+    return errorResponse("INVALID");
+  }
 
   const store = leaderboardStore();
   if (!store) return errorResponse("NOT_CONFIGURED");
   try {
-    const body: BoardResponse = { mode, entries: await store.top(boardKey(username, mode, demo), TOP_LIMIT) };
+    const body: BoardResponse = { mode, entries: await store.top(boardKey(username, mode, demo), count) };
     // Short CDN cache: boards change, but a burst of result screens shouldn't each hit the store.
     return NextResponse.json(body, { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=45" } });
   } catch (error) {

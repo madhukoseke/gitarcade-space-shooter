@@ -39,7 +39,9 @@ test("a run the server can't reproduce is not ranked", async ({ page }) => {
   await board.getByRole("button", { name: "Submit score" }).click();
   await expect(page.getByTestId("leaderboard-status")).toHaveText(/Only finished runs|couldn't be verified/);
   await expect(board.getByRole("button", { name: "Not ranked" })).toBeDisabled();
-  await expect(board.getByTestId("leaderboard-entries")).toHaveCount(0);
+  // Other specs may have ranked runs on this shared server; this one must not be among them.
+  const board2 = await (await page.request.get("/api/leaderboard?demo=1&mode=normal&limit=50")).json();
+  expect(board2.entries.map((e: { callsign: string }) => e.callsign)).not.toContain("CHEATER");
 });
 
 test("a verified run is ranked and highlighted", async ({ page }) => {

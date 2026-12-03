@@ -56,6 +56,8 @@ Leaderboard scores are verified by re-running the game on the server, so the sou
 
 Boards are per battlefield and difficulty: `/play/<user>` on Normal is one board, the demo on Hard another. Each callsign keeps its best score; a board holds the top 100.
 
+Each battlefield also has a page, `/play/<user>/leaderboard` (or `/demo/leaderboard`), with one tab per difficulty and the top 50; the briefing and the result screen link to it.
+
 1. **Pinning the calendar.** `/api/github/contributions` signs what it serves: `attestation = HMAC(LEADERBOARD_SECRET, username, sha256(calendar), issued-at)` (`lib/leaderboard/attestation.ts`). The calendar moves every day and is cached for up to an hour, so the server can't simply refetch it when a run is submitted. Instead the client sends the calendar back with the signature, and the server re-runs the replay on exactly the battlefield that was played, with no second GitHub call. Signatures last 48 hours. The demo calendar is fixed, so demo runs need none.
 2. **Submitting.** When a run ends, `useEngineEvents` packs the recording into `gameStore.replay` (null when it passed the 20-minute limit). The result screen's `LeaderboardPanel` loads the board and posts `{ username, weeks, attestation, callsign, replay }` (or `{ username, demo: true, … }`) to `POST /api/leaderboard`.
 3. **Verifying** (`lib/leaderboard/submit.ts`). The body is size-capped and validated, the signature is checked, then `simulateReplay` re-runs the game. Only the `finished` verdict is ranked; `incomplete` and `ended_early` are refused. The entry is built from the server's `GameResult`; the client never sends a score.

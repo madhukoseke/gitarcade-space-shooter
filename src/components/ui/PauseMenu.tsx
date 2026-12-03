@@ -36,7 +36,7 @@ export function SettingsControls() {
       <label className="flex min-h-11 items-center justify-between gap-4">
         <span>
           Reduced effects
-          <span className="block text-[10px] text-muted">No camera shake, bloom or screen flash</span>
+          <span className="block text-[11px] text-muted">No camera shake, bloom or screen flash</span>
         </span>
         <input type="checkbox" checked={reducedEffects} onChange={(e) => setReducedEffects(e.target.checked)} className="h-6 w-6 accent-[#39d353]" />
       </label>
@@ -45,7 +45,7 @@ export function SettingsControls() {
         <select
           value={quality}
           onChange={(e) => setQuality(e.target.value as "auto" | "high" | "low")}
-          className="min-h-11 rounded border border-line bg-black/60 px-2 py-1 text-text"
+          className="min-h-11 rounded border border-edge bg-black/60 px-2 py-1 text-text"
         >
           <option value="auto">Auto</option>
           <option value="high">High</option>
@@ -55,12 +55,12 @@ export function SettingsControls() {
       <label className="flex min-h-11 items-center justify-between gap-4">
         <span>
           Auto-fire
-          <span className="block text-[10px] text-muted">Fires the laser whenever an enemy is lined up</span>
+          <span className="block text-[11px] text-muted">Fires the laser whenever an enemy is lined up</span>
         </span>
         <select
           value={autoFire}
           onChange={(e) => setAutoFire(e.target.value as "auto" | "on" | "off")}
-          className="min-h-11 rounded border border-line bg-black/60 px-2 py-1 text-text"
+          className="min-h-11 rounded border border-edge bg-black/60 px-2 py-1 text-text"
         >
           <option value="auto">Auto (touch only)</option>
           <option value="on">On</option>

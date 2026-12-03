@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { GitHubError } from "@/lib/github/client";
 import { getContributions, isContributionCached } from "@/lib/github/contributions";
-import { API_ERRORS, type ApiErrorCode } from "@/lib/github/errors";
+import { API_ERRORS, rateLimitedMessage, type ApiErrorCode } from "@/lib/github/errors";
 import { clientKey, createRateLimiter } from "@/lib/github/rateLimit";
 import { normalizeUsername } from "@/lib/github/validation";
 import { signCalendar } from "@/lib/leaderboard/attestation";
@@ -10,10 +10,10 @@ import { elapsed, logEvent } from "@/lib/server/log";
 
 const limiter = createRateLimiter(30, 60_000);
 
-function errorResponse(code: ApiErrorCode, headers?: Record<string, string>) {
+function errorResponse(code: ApiErrorCode, headers?: Record<string, string>, message = API_ERRORS[code].message) {
   const info = API_ERRORS[code];
   return NextResponse.json(
-    { error: { code, message: info.message } },
+    { error: { code, message } },
     {
       status: info.status || 500,
       // An unknown user is a stable answer worth caching briefly; other errors are not.
@@ -57,6 +57,9 @@ export async function GET(request: NextRequest) {
     if (error instanceof GitHubError) {
       console.error(`[github] ${error.code}: ${error.message}`);
       log(API_ERRORS[error.code].status, error.code);
+      if (error.code === "RATE_LIMITED" && error.retryAfterSeconds) {
+        return errorResponse("RATE_LIMITED", { "Retry-After": String(error.retryAfterSeconds) }, rateLimitedMessage(error.retryAfterSeconds));
+      }
       return errorResponse(error.code);
     }
     console.error("[github] unexpected error", error);

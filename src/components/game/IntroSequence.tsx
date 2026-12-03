@@ -123,7 +123,8 @@ export function IntroSequence({ weeks }: { weeks: ContributionWeek[] }) {
     const cube = layout.size * 0.82;
     const floatY = calm ? 0 : Math.sin(c.age * 0.9) * 0.08;
 
-    layout.cells.forEach((cell, i) => {
+    for (let i = 0; i < layout.cells.length; i++) {
+      const cell = layout.cells[i];
       const appear = calm ? 1 : clamp01(c.age * 2.2 - cell.gx * 0.04 - 0.6);
       if (cell.morphs) {
         const k = easeInOut(clamp01((k2 - cell.delay) / 0.6));
@@ -142,7 +143,7 @@ export function IntroSequence({ weeks }: { weeks: ContributionWeek[] }) {
       }
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
-    });
+    }
     m.instanceMatrix.needsUpdate = true;
 
     if (k2 >= REVEAL_AT && !c.burst) {

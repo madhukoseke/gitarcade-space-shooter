@@ -14,10 +14,23 @@ export class GitHubError extends Error {
   constructor(
     readonly code: GitHubErrorCode,
     message: string,
+    /** For RATE_LIMITED: seconds until GitHub accepts requests again, when it said. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "GitHubError";
   }
+}
+
+/**
+ * Seconds until GitHub's limit resets, from `retry-after` (secondary limits) or
+ * `x-ratelimit-reset` (epoch seconds, primary limit). Clamped to 1 s - 1 h.
+ */
+export function rateLimitWait(headers: Headers, now: number = Date.now()): number | undefined {
+  const retryAfter = Number(headers.get("retry-after"));
+  const reset = Number(headers.get("x-ratelimit-reset"));
+  const seconds = retryAfter > 0 ? retryAfter : reset > 0 ? Math.ceil(reset - now / 1000) : NaN;
+  return Number.isFinite(seconds) ? Math.min(3600, Math.max(1, Math.round(seconds))) : undefined;
 }
 
 export const GITHUB_GRAPHQL_URL = "https://api.github.com/graphql";
@@ -108,7 +121,7 @@ export async function fetchContributionCalendar(username: string, options: Fetch
 
   if (response.status === 401) throw new GitHubError("NO_TOKEN", "GitHub rejected the configured token");
   if (response.status === 429 || (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")) {
-    throw new GitHubError("RATE_LIMITED", "GitHub API rate limit reached");
+    throw new GitHubError("RATE_LIMITED", "GitHub API rate limit reached", rateLimitWait(response.headers));
   }
   if (!response.ok) throw new GitHubError("UPSTREAM", `GitHub responded with ${response.status}`);
 
@@ -122,7 +135,9 @@ export async function fetchContributionCalendar(username: string, options: Fetch
   if (!parsed.success) throw new GitHubError("MALFORMED", "GitHub response did not match the expected shape");
 
   const { data, errors } = parsed.data;
-  if (errors?.some((e) => e.type === "RATE_LIMITED")) throw new GitHubError("RATE_LIMITED", "GitHub API rate limit reached");
+  if (errors?.some((e) => e.type === "RATE_LIMITED")) {
+    throw new GitHubError("RATE_LIMITED", "GitHub API rate limit reached", rateLimitWait(response.headers));
+  }
   if (errors?.some((e) => e.type === "NOT_FOUND") || (data && data.user === null)) {
     throw new GitHubError("NOT_FOUND", `No GitHub user named ${username}`);
   }

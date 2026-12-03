@@ -49,7 +49,7 @@ export function UsernameInput() {
         }}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className={`h-13 w-full rounded-md border bg-black/50 px-4 text-center text-base text-text placeholder:text-muted focus:border-cyan ${error ? "border-danger" : "border-line"}`}
+        className={`h-13 w-full rounded-md border bg-black/50 px-4 text-center text-base text-text placeholder:text-muted focus:border-cyan ${error ? "border-danger" : "border-edge"}`}
       />
       <p id={errorId} role="alert" className={`min-h-5 text-center text-xs text-danger ${error ? "" : "invisible"}`}>
         {error ? `⚠ ${error}` : "."}

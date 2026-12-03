@@ -196,11 +196,17 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
     const pauseIfHidden = () => {
       if (document.hidden && useGameStore.getState().phase === "PLAYING") togglePause();
     };
+    // Switching windows (alt-tab, a notification, devtools) also pauses: keys can't reach the game then.
+    const pauseOnBlur = () => {
+      if (useGameStore.getState().phase === "PLAYING") togglePause();
+    };
     document.addEventListener("visibilitychange", pauseIfHidden);
+    window.addEventListener("blur", pauseOnBlur);
     return () => {
       input.setPauseHandler(null);
       input.detach();
       document.removeEventListener("visibilitychange", pauseIfHidden);
+      window.removeEventListener("blur", pauseOnBlur);
       audio.dispose();
     };
   }, [input, togglePause]);
@@ -208,6 +214,18 @@ export default function GameClient({ username, demo = false }: GameClientProps) 
   useEffect(() => {
     input.setEnabled(phase === "PLAYING");
   }, [input, phase]);
+
+  // Rotating the device mid-run: the arena keeps the layout it was built with (and
+  // letterboxes), so pause rather than let the player take hits while turning it.
+  useEffect(() => {
+    if (!engine) return;
+    const pauseOnRotate = () => {
+      const portrait = arenaForAspect(window.innerWidth / Math.max(1, window.innerHeight)).portrait;
+      if (portrait !== engine.arena.portrait && useGameStore.getState().phase === "PLAYING") togglePause();
+    };
+    window.addEventListener("resize", pauseOnRotate);
+    return () => window.removeEventListener("resize", pauseOnRotate);
+  }, [engine, togglePause]);
 
   // Apply persisted audio preferences.
   useEffect(() => {

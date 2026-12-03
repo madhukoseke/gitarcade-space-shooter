@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { useMediaQuery } from "@/components/ui/useMediaQuery";
 import { CanvasBoundary } from "@/components/game/CanvasBoundary";
@@ -8,6 +8,10 @@ import type { Frameloop } from "@/components/game/GameCanvas";
 import { useWebGLSupport } from "@/components/game/webgl";
 
 const PreviewCanvas = dynamic(() => import("./PreviewCanvas"), { ssr: false });
+
+const noopSubscribe = () => () => {};
+/** Data Saver (Chrome on Android and others): the browser asks sites to skip optional downloads. */
+const readSaveData = () => !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
 /**
  * Live preview: the real engine and renderer running the simulated demo
@@ -26,6 +30,8 @@ export function GamePreview() {
   const webgl = useWebGLSupport();
   const [failed, setFailed] = useState(false);
   const onFail = useCallback(() => setFailed(true), []);
+  // With Data Saver on, the WebGL bundle only downloads when the visitor asks for it.
+  const saveData = useSyncExternalStore(noopSubscribe, readSaveData, () => false);
   const live = mounted && webgl && !failed;
 
   useEffect(() => {
@@ -41,7 +47,7 @@ export function GamePreview() {
     const observer = new IntersectionObserver((entries) => {
       const onScreen = entries.some((e) => e.isIntersecting);
       setVisible(onScreen);
-      if (!onScreen || scheduled) return;
+      if (!onScreen || scheduled || readSaveData()) return;
       scheduled = true;
       const mount = () => setMounted(true);
       idle = w.requestIdleCallback ? w.requestIdleCallback(mount, { timeout: 1500 }) : window.setTimeout(mount, 200);
@@ -72,16 +78,25 @@ export function GamePreview() {
         ) : (
           <PreviewPoster />
         )}
-        <span className="pointer-events-none absolute left-3 top-3 rounded border border-amber/70 bg-black/60 px-2 py-0.5 text-[10px] font-bold tracking-widest text-amber">
+        {saveData && webgl && !failed && !mounted ? (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <button type="button" className="btn" onClick={() => setMounted(true)}>
+              Start live preview
+            </button>
+          </div>
+        ) : null}
+        <span className="pointer-events-none absolute left-3 top-3 rounded border border-amber/70 bg-black/60 px-2 py-0.5 text-[11px] font-bold tracking-widest text-amber">
           PREVIEW · SIMULATED DATA
         </span>
       </div>
       <figcaption className="mt-2 text-center text-[11px] text-muted">
         {!webgl || failed
           ? "Live preview needs WebGL, which this browser couldn't start."
-          : reduceMotion
-            ? "Preview paused because your system prefers reduced motion."
-            : "Live preview running on autopilot."}
+          : saveData && !mounted
+            ? "Data Saver is on, so the live preview waits until you start it."
+            : reduceMotion
+              ? "Preview paused because your system prefers reduced motion."
+              : "Live preview running on autopilot."}
       </figcaption>
     </figure>
   );

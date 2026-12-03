@@ -10,11 +10,35 @@ const STEPS = [
   { text: "GO!", duration: 500 },
 ];
 
-/** "SECTOR 01 / READY? / GO!" countdown, then hands control to the player. */
+const isAway = () => document.hidden || !document.hasFocus();
+
+/**
+ * "SECTOR 01 / READY? / GO!" countdown, then hands control to the player.
+ * Held while the tab is hidden or the window has lost focus, and restarted
+ * from the top on return, so the run never starts with nobody watching.
+ */
 export function ReadyOverlay({ sectorLabel, onDone }: { sectorLabel: string; onDone: () => void }) {
   const [step, setStep] = useState(0);
+  const [away, setAway] = useState(isAway);
 
   useEffect(() => {
+    const update = () => {
+      const now = isAway();
+      setAway(now);
+      if (now) setStep(0);
+    };
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("blur", update);
+    window.addEventListener("focus", update);
+    return () => {
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("blur", update);
+      window.removeEventListener("focus", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (away) return;
     if (prefersReducedMotion()) {
       const id = window.setTimeout(onDone, 1200);
       return () => window.clearTimeout(id);
@@ -26,7 +50,7 @@ export function ReadyOverlay({ sectorLabel, onDone }: { sectorLabel: string; onD
     audio.play(step === 2 ? "go" : "ready");
     const id = window.setTimeout(() => setStep((s) => s + 1), STEPS[step].duration);
     return () => window.clearTimeout(id);
-  }, [step, onDone]);
+  }, [step, onDone, away]);
 
   const text = step === 0 ? sectorLabel : (STEPS[Math.min(step, STEPS.length - 1)]?.text ?? "");
   return (

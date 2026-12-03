@@ -65,6 +65,9 @@ export function Boss() {
     [blocks],
   );
 
+  // The materials are created here, not by JSX, so R3F won't dispose them on unmount.
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
+
   // Compile the boss materials up front so its entrance doesn't stall on shader compilation.
   useEffect(() => {
     const g = group.current;
@@ -97,9 +100,11 @@ export function Boss() {
       // flashes at most three times a second however fast the player fires.
       flashStart.current = nextFlashStart(flashStart.current, b.hitFlash > 0 && !reducedEffects, t);
       const flash = t - flashStart.current < FLASH_DURATION;
-      blocks.forEach((blk, i) => {
+      // Plain loops in per-frame code: no closure allocated every frame.
+      for (let i = 0; i < blocks.length; i++) {
+        const blk = blocks[i];
         const m = blockRefs.current[i];
-        if (!m) return;
+        if (!m) continue;
         const jitter = Math.sin(t * 2.2 + blk.phase) * 0.06 * b.phase;
         m.position.set(
           blk.x + blk.side * gap + jitter + blk.side * dyingK * Math.sin(blk.phase) * 2,
@@ -107,12 +112,13 @@ export function Boss() {
           Math.sin(t * 1.3 + blk.phase) * 0.12,
         );
         m.rotation.z = dyingK * blk.phase;
-        const mat = materials[i];
+        // Through the mesh (the same object as materials[i]): three.js objects are mutated per frame by design.
+        const mat = m.material;
         if (mat instanceof THREE.MeshStandardMaterial) {
           mat.emissive.copy(blk.side < 0 ? OURS : THEIRS);
           mat.emissiveIntensity = (flash ? 0.95 : 0.55) + Math.sin(t * 3 + blk.phase) * 0.15;
         }
-      });
+      }
       if (core.current) {
         core.current.rotation.set(t * 0.8, t * 1.1, 0);
         core.current.scale.setScalar(0.5 + (b.phase - 1) * 0.12 + Math.sin(t * 6) * 0.04);

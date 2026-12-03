@@ -1,14 +1,20 @@
 "use client";
 
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import type { InputManager } from "@/game/core/InputManager";
 
 const RADIUS = 52;
 
+const knobTransform = (x: number, y: number) => `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+
 function Joystick({ input }: { input: InputManager }) {
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  // The knob moves on every pointer event; write its transform directly rather than re-render.
+  const knob = useRef<HTMLDivElement>(null);
   const pointer = useRef<number | null>(null);
   const origin = useRef({ x: 0, y: 0 });
+  const setKnob = (x: number, y: number) => {
+    if (knob.current) knob.current.style.transform = knobTransform(x, y);
+  };
 
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
     let dx = e.clientX - origin.current.x;
@@ -18,20 +24,20 @@ function Joystick({ input }: { input: InputManager }) {
       dx = (dx / len) * RADIUS;
       dy = (dy / len) * RADIUS;
     }
-    setKnob({ x: dx, y: dy });
+    setKnob(dx, dy);
     input.setAxis(dx / RADIUS, -dy / RADIUS);
   };
 
   const release = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (pointer.current !== e.pointerId) return;
     pointer.current = null;
-    setKnob({ x: 0, y: 0 });
+    setKnob(0, 0);
     input.setAxis(0, 0);
   };
 
   return (
     <div
-      className="pointer-events-auto relative h-36 w-36 touch-none rounded-full border border-line bg-white/5"
+      className="pointer-events-auto relative h-36 w-36 touch-none rounded-full border border-edge bg-white/5"
       role="application"
       aria-label="Virtual joystick: drag to move the ship"
       onPointerDown={(e) => {
@@ -49,8 +55,9 @@ function Joystick({ input }: { input: InputManager }) {
       onPointerCancel={release}
     >
       <div
+        ref={knob}
         className="absolute left-1/2 top-1/2 h-14 w-14 rounded-full border border-cyan bg-cyan/25"
-        style={{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }}
+        style={{ transform: knobTransform(0, 0) }}
       />
     </div>
   );
@@ -87,19 +94,19 @@ export function TouchControls({ input, stormReady, autoFire }: { input: InputMan
           label="STORM"
           hint="Code Storm special attack"
           onChange={(d) => input.setButton("special", d)}
-          className={`h-14 w-14 text-[10px] ${stormReady ? "border-neon bg-neon/25 text-neon" : "border-line bg-white/5 text-muted"}`}
+          className={`h-14 w-14 text-[11px] ${stormReady ? "border-neon bg-neon/25 text-neon" : "border-edge bg-white/5 text-muted"}`}
         />
         <HoldButton
           label="DASH"
           hint="Dash"
           onChange={(d) => input.setButton("dash", d)}
-          className="h-14 w-14 border-line bg-white/5 text-[10px] text-text"
+          className="h-14 w-14 border-edge bg-white/5 text-[11px] text-text"
         />
         <HoldButton
           label="PLASMA"
           hint="Plasma Blast"
           onChange={(d) => input.setButton("plasma", d)}
-          className="h-14 w-14 border-line bg-white/5 text-[10px] text-text"
+          className="h-14 w-14 border-edge bg-white/5 text-[11px] text-text"
         />
         <HoldButton
           label={autoFire ? "AUTO" : "FIRE"}

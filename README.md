@@ -104,7 +104,7 @@ Add `?debug=1` to any game URL (for example `/demo?debug=1`) to show FPS, p50/p9
 - Sound effects are synthesised. There is no music.
 - One boss and no accounts. Leaderboard callsigns pass a basic word filter; anything else is taken down by hand with an admin request (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#leaderboard)). Replays prove a run followed the game's rules, not that a person played it.
 - The leaderboard's rate limit is per server instance; add an edge rule for `/api/leaderboard` in production.
-- Rotating a phone mid-run keeps the arena chosen at launch and letterboxes it.
+- Rotating a phone mid-run pauses the game; the arena keeps the layout chosen at launch and letterboxes it, even after a restart.
 
 ## Attribution
 

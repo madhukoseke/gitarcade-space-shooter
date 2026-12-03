@@ -213,3 +213,36 @@ describe("GET /api/github/contributions", () => {
     expect((await last.json()).error.code).toBe("TOO_MANY_REQUESTS");
   });
 });
+
+describe("GitHub rate limits", () => {
+  it("reads the reset time from retry-after or x-ratelimit-reset", async () => {
+    const { rateLimitWait } = await import("@/lib/github/client");
+    const now = Date.UTC(2026, 0, 1);
+    expect(rateLimitWait(new Headers({ "retry-after": "90" }), now)).toBe(90);
+    expect(rateLimitWait(new Headers({ "x-ratelimit-reset": String(now / 1000 + 600) }), now)).toBe(600);
+    expect(rateLimitWait(new Headers({ "x-ratelimit-reset": String(now / 1000 + 99999) }), now)).toBe(3600);
+    expect(rateLimitWait(new Headers(), now)).toBeUndefined();
+  });
+
+  it("tells the player how long to wait and stops calling GitHub until the reset", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "t");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // 4.5 minutes away: "about 5 minutes" (waits round up), clear of a minute boundary.
+    const reset = Math.ceil(Date.now() / 1000) + 270;
+    const fetchImpl = mockFetch(() => json({}, { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) } }));
+    vi.stubGlobal("fetch", fetchImpl);
+    const { GET } = await import("@/app/api/github/contributions/route");
+    const call = (name: string) => GET(new NextRequest(`http://localhost/api/github/contributions?username=${name}`, { headers: { "x-forwarded-for": "10.7.0.1" } }));
+
+    const first = await call("octocat");
+    expect(first.status).toBe(429);
+    expect(Number(first.headers.get("Retry-After"))).toBeGreaterThan(240);
+    expect((await first.json()).error.message).toMatch(/Try again in about 5 minutes/);
+
+    // A different user: answered from the block, without another GitHub call.
+    const second = await call("hubot");
+    expect(second.status).toBe(429);
+    expect((await second.json()).error.message).toMatch(/about 5 minutes/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
