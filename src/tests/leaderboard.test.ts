@@ -432,4 +432,78 @@ describe("moderation", () => {
     expect((await leaderboardStore()!.top(boardKey(DEMO_USERNAME, "relaxed", true), 10)).map((e) => e.callsign)).not.toContain("VICTIM");
     expect(await (await del("?demo=1&callsign=victim&mode=relaxed", "admin-token-0123456789")).json()).toEqual({ removed: 0 });
   });
+
+  it("stores keep bans", async () => {
+    const store = createMemoryStore();
+    expect(await store.ban("BADGUY")).toBe(true);
+    expect(await store.ban("BADGUY")).toBe(false);
+    expect(await store.isBanned("BADGUY")).toBe(true);
+    expect(await store.bans()).toEqual(["BADGUY"]);
+    expect(await store.unban("BADGUY")).toBe(true);
+    expect(await store.unban("BADGUY")).toBe(false);
+    expect(await store.isBanned("BADGUY")).toBe(false);
+
+    const sent: string[][] = [];
+    const replies: unknown[] = [1, 0, 1, ["B", "A"], 1, null];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(init.body as string));
+      return new Response(JSON.stringify({ result: replies.shift() }));
+    }) as unknown as typeof fetch;
+    const redis = createUpstashStore("https://r", "t", fetchImpl);
+    expect(await redis.ban("A")).toBe(true);
+    expect(await redis.isBanned("A")).toBe(false);
+    expect(await redis.isBanned("A")).toBe(true);
+    expect(await redis.bans()).toEqual(["A", "B"]);
+    expect(await redis.unban("A")).toBe(true);
+    // An unreadable reply must not let a banned callsign through.
+    await expect(redis.isBanned("A")).rejects.toBeInstanceOf(StoreError);
+    expect(sent.slice(0, 5)).toEqual([
+      ["SADD", "lb:bans", "A"],
+      ["SISMEMBER", "lb:bans", "A"],
+      ["SISMEMBER", "lb:bans", "A"],
+      ["SMEMBERS", "lb:bans"],
+      ["SREM", "lb:bans", "A"],
+    ]);
+  });
+
+  it("refuses a banned callsign and its look-alikes until the ban is lifted", async () => {
+    const { banKey } = await import("@/lib/leaderboard/moderation");
+    const store = createMemoryStore();
+    await store.ban(banKey("BADGUY"));
+    for (const callsign of ["badguy", "B4D-GUY", "bad_guy"]) {
+      const error = await submitRun(demoBody({ callsign }), { store, secret: SECRET }).catch((e: unknown) => e);
+      expect((error as SubmitError).code, callsign).toBe("CALLSIGN_BLOCKED");
+    }
+    // Only the whole callsign is banned, not names that contain it.
+    expect((await submitRun(demoBody({ callsign: "badguy2" }), { store, secret: SECRET })).rank).toBe(1);
+    await store.unban(banKey("BADGUY"));
+    expect((await submitRun(demoBody({ callsign: "badguy" }), { store, secret: SECRET })).rank).not.toBeNull();
+  });
+
+  it("/api/leaderboard/bans bans, lists and unbans for an admin only", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const route = await import("@/app/api/leaderboard/bans/route");
+    const token = "admin-token-0123456789";
+    const call = (method: "GET" | "PUT" | "DELETE", query = "", bearer: string | null = token) =>
+      route[method](new NextRequest(`http://localhost/api/leaderboard/bans${query}`, { method, headers: bearer ? { authorization: `Bearer ${bearer}` } : {} }));
+
+    expect((await call("PUT", "?callsign=badguy")).status).toBe(404); // no token configured
+    vi.stubEnv("LEADERBOARD_ADMIN_TOKEN", token);
+    for (const method of ["GET", "PUT", "DELETE"] as const) {
+      expect((await call(method, "?callsign=badguy", null)).status).toBe(404);
+      expect((await call(method, "?callsign=badguy", "wrong-token-0123456789")).status).toBe(404);
+    }
+    expect((await call("PUT")).status).toBe(400);
+    expect(await leaderboardStore()!.bans()).toEqual([]);
+
+    expect(await (await call("PUT", "?callsign=b4d-guy")).json()).toEqual({ callsign: "BADGUY", added: true });
+    expect(await (await call("PUT", "?callsign=badguy")).json()).toEqual({ callsign: "BADGUY", added: false });
+    expect(await (await call("GET")).json()).toEqual({ banned: ["BADGUY"] });
+    expect(await (await call("DELETE", "?callsign=bad_guy")).json()).toEqual({ callsign: "BADGUY", lifted: true });
+    expect(await (await call("GET")).json()).toEqual({ banned: [] });
+
+    vi.stubEnv("VERCEL_ENV", "production");
+    resetLeaderboardConfig();
+    expect((await call("GET")).status).toBe(503);
+  });
 });

@@ -166,11 +166,11 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
   - `GITHUB_TOKEN` in Production, and in Preview only if previews need live data. Never prefix it with `NEXT_PUBLIC_`.
   - `LEADERBOARD_SECRET`: a long random string (`openssl rand -base64 32`), different per environment. Rotating it invalidates calendars served in the last 48 hours for ranking, nothing else.
   - Leaderboard storage: add an Upstash Redis database (Vercel → Storage, or Marketplace). It sets `KV_REST_API_URL` / `KV_REST_API_TOKEN`; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` work too. Use a separate database for Preview so test runs don't land on the production boards. Watch for `[leaderboard] NOT_CONFIGURED` in the startup logs.
-  - Optional: `LEADERBOARD_ADMIN_TOKEN` (16+ random characters) to remove callsigns, and `LEADERBOARD_BLOCKLIST` for extra blocked words. Keep the admin token out of chat and tickets; rotate it if it leaks.
+  - Optional: `LEADERBOARD_ADMIN_TOKEN` (16+ random characters) to remove and ban callsigns, and `LEADERBOARD_BLOCKLIST` for extra blocked words. Keep the admin token out of chat and tickets; rotate it if it leaks.
   - `NEXT_PUBLIC_SITE_URL` set to the final `https://` domain.
 - [ ] **Domain.** Add it in Vercel, set DNS and check HTTPS. Add HSTS `preload` only once the domain is final.
 - [ ] **Firewall rules.** Add the rate limits from P0 in Vercel Firewall.
-- [ ] **Branch protection on `main`:** require the CI check and no force-push. Only the Vercel production deploy runs from `main`.
+- [x] **Branch protection on `main`:** *Done 2026-12-25: both CI checks required, force-push and deletion blocked, admins included.* Require the CI check and no force-push. Only the Vercel production deploy runs from `main`.
 - [x] **Alert when the token is missing or revoked.** *Done: `src/instrumentation.ts` logs `[github] NO_TOKEN: …` at startup.* Add `src/instrumentation.ts` that logs an error at startup when `VERCEL_ENV === "production"` and `GITHUB_TOKEN` is unset. Watch for `[github] NO_TOKEN` in logs; a revoked token maps to that code too.
 
 ### Observability

@@ -2,7 +2,8 @@
  * Callsign moderation. A short built-in list catches the obvious cases; the
  * owner extends it with `LEADERBOARD_BLOCKLIST` (comma-separated fragments,
  * matched anywhere in the callsign) without a deploy of new code. Anything that
- * slips through is removed with `DELETE /api/leaderboard` (see the route).
+ * slips through is removed with `DELETE /api/leaderboard`, and a callsign is
+ * banned for good with `PUT /api/leaderboard/bans` (see the routes).
  *
  * Matching runs on a folded form: look-alike digits become letters (0→O, 1→I,
  * 3→E, 4→A, 5→S, 7→T, 8→B) and `-`/`_` are dropped, so `SH-1T` is `SHIT`.
@@ -27,6 +28,11 @@ const LOOKALIKES: Record<string, string> = { "0": "O", "1": "I", "3": "E", "4": 
 
 export function foldCallsign(text: string): string {
   return text.toUpperCase().replace(/[0134578]/g, (d) => LOOKALIKES[d]);
+}
+
+/** The form a ban is stored and matched in, so `B4D-GUY` can't get around a ban on `BADGUY`. */
+export function banKey(callsign: string): string {
+  return foldCallsign(callsign).replace(/[-_]/g, "");
 }
 
 function extraFragments(): string[] {
