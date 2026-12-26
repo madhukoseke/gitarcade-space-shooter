@@ -42,6 +42,7 @@ Server code logs one JSON object per line (`src/lib/server/log.ts`), so host log
 | `api` | `/api/github/contributions` | `username`, `status`, `code`, `cache` (`hit`/`miss`, in-memory), `ms` |
 | `leaderboard_submit` | `POST /api/leaderboard` | `outcome` (`ranked`/`rejected`/`store_error`), `code`, `mode`, `score`, `rank`, `ms` |
 | `leaderboard_read`, `leaderboard_remove` | `GET` / `DELETE /api/leaderboard` | `outcome`, `detail` |
+| `leaderboard_ban` | `/api/leaderboard/bans` | `action` (`list`, `ban`, `unban`), `callsign`, `outcome`, `detail` |
 | `server_error` | `onRequestError` in `src/instrumentation.ts` | `method`, `path` (no query), `route`, `routeType`, `name`, `message`, `digest`, first stack lines |
 | `client_error` | `/api/client-errors`, sent by the error pages and the 3D canvas boundary | `kind` (`page`/`root`/`canvas`), `name`, `message`, `digest`, `path`, `browser` |
 

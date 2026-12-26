@@ -70,7 +70,14 @@ curl -X DELETE -H "Authorization: Bearer $LEADERBOARD_ADMIN_TOKEN" \
   "https://<domain>/api/leaderboard?username=<login>&callsign=<CALLSIGN>"   # or demo=1; add &mode=normal for one board
 ```
 
-The endpoint answers 404 unless `LEADERBOARD_ADMIN_TOKEN` (16+ characters) is set and matches. Boards are CDN-cached for up to a minute, so a removal shows within that. Removing doesn't ban: add the word to the blocklist too.
+The endpoint answers 404 unless `LEADERBOARD_ADMIN_TOKEN` (16+ characters) is set and matches. Boards are CDN-cached for up to a minute, so a removal shows within that. Removing doesn't ban. To stop a callsign being used again:
+
+```bash
+curl -X PUT -H "Authorization: Bearer $LEADERBOARD_ADMIN_TOKEN" \
+  "https://<domain>/api/leaderboard/bans?callsign=<CALLSIGN>"   # -X DELETE lifts the ban; -X GET without callsign lists bans
+```
+
+A ban takes effect at once, covers every battlefield and survives engine updates. It matches the whole callsign with look-alike digits folded and `-`/`_` dropped (a ban on `BADGUY` covers `B4D-GUY`, not `BADGUY2`), and bans are listed in that form. It doesn't touch entries already on a board, so remove those too. Bans stop a name, not a person: there are no accounts, so a player can pick another callsign.
 
 Configuration (`lib/leaderboard/config.ts`): `LEADERBOARD_SECRET` and `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (or Vercel's `KV_REST_API_*`). On Vercel both are required and the leaderboard answers 503 without them. Elsewhere (local dev, tests) a per-process secret and an in-memory store are used.
 

@@ -1,4 +1,4 @@
-import { StoreError, type LeaderboardStore } from "./store";
+import { BANS_KEY, StoreError, type LeaderboardStore } from "./store";
 import type { LeaderboardEntry, RankedEntry } from "./types";
 
 /**
@@ -6,8 +6,8 @@ import type { LeaderboardEntry, RankedEntry } from "./types";
  * Redis integration provides). Plain fetch, no client library.
  *
  * Each board is a sorted set (callsign -> best score) plus a hash
- * (callsign -> entry JSON). Both commands run as Lua scripts, so a submit is
- * one atomic round trip.
+ * (callsign -> entry JSON). Board commands run as Lua scripts, so a submit is
+ * one atomic round trip. Bans are one plain set shared by all boards.
  */
 
 const SUBMIT = `
@@ -93,6 +93,22 @@ export function createUpstashStore(url: string, token: string, fetchImpl: typeof
     },
     async remove(board, callsign) {
       return Number(await command(["EVAL", REMOVE, 2, board, `${board}:e`, callsign])) === 1;
+    },
+    async ban(key) {
+      return Number(await command(["SADD", BANS_KEY, key])) === 1;
+    },
+    async unban(key) {
+      return Number(await command(["SREM", BANS_KEY, key])) === 1;
+    },
+    async isBanned(key) {
+      const result = await command(["SISMEMBER", BANS_KEY, key]);
+      if (result !== 0 && result !== 1) throw new StoreError("unexpected ban reply");
+      return result === 1;
+    },
+    async bans() {
+      const result = await command(["SMEMBERS", BANS_KEY]);
+      if (!Array.isArray(result)) throw new StoreError("unexpected bans reply");
+      return result.map(String).sort();
     },
   };
 }

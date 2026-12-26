@@ -19,7 +19,17 @@ export interface LeaderboardStore {
   top(board: string, limit: number): Promise<RankedEntry[]>;
   /** Removes a callsign's entry. Returns true when there was one. */
   remove(board: string, callsign: string): Promise<boolean>;
+  /** Bans cover every board. Keys are in `banKey` form. Returns false when already banned. */
+  ban(key: string): Promise<boolean>;
+  /** Returns false when the key wasn't banned. */
+  unban(key: string): Promise<boolean>;
+  isBanned(key: string): Promise<boolean>;
+  /** All banned keys, sorted. */
+  bans(): Promise<string[]>;
 }
+
+/** Where bans live. Not versioned: a ban outlives engine updates. */
+export const BANS_KEY = "lb:bans";
 
 export class StoreError extends Error {
   constructor(message: string) {
@@ -44,6 +54,7 @@ const order = (a: LeaderboardEntry, b: LeaderboardEntry) =>
 /** In-process store for development and tests. Lost on restart; not shared between instances. */
 export function createMemoryStore(): LeaderboardStore & { clear(): void } {
   const boards = new Map<string, Map<string, LeaderboardEntry>>();
+  const banned = new Set<string>();
   return {
     async submit(board, entry, size) {
       let entries = boards.get(board);
@@ -67,8 +78,23 @@ export function createMemoryStore(): LeaderboardStore & { clear(): void } {
     async remove(board, callsign) {
       return boards.get(board)?.delete(callsign) ?? false;
     },
+    async ban(key) {
+      if (banned.has(key)) return false;
+      banned.add(key);
+      return true;
+    },
+    async unban(key) {
+      return banned.delete(key);
+    },
+    async isBanned(key) {
+      return banned.has(key);
+    },
+    async bans() {
+      return [...banned].sort();
+    },
     clear() {
       boards.clear();
+      banned.clear();
     },
   };
 }
