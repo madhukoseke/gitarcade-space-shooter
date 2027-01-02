@@ -113,13 +113,13 @@ export function useEngineEvents(engine: GameEngine | null, username: string | un
     const hudTimer = window.setInterval(() => store().setHud(engine.hud()), 100);
     // Debug handle for automated tests: dev builds, or production builds made with NEXT_PUBLIC_E2E=1.
     if (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_E2E === "1") {
-      (window as unknown as { __GITARCADE__?: unknown }).__GITARCADE__ = { engine, store: useGameStore };
+      (window as unknown as { __COMMITFALL__?: unknown }).__COMMITFALL__ = { engine, store: useGameStore };
     }
     return () => {
       unsubscribe();
       window.clearInterval(hudTimer);
       tags.clear();
-      delete (window as unknown as { __GITARCADE__?: unknown }).__GITARCADE__;
+      delete (window as unknown as { __COMMITFALL__?: unknown }).__COMMITFALL__;
     };
   }, [engine, username, tags]);
 }

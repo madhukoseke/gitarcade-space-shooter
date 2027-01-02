@@ -30,7 +30,7 @@ test("pages load without CSP violations", async ({ page }) => {
 
 test("landing page has social tags, a canonical URL and icons", async ({ page, request }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("GitArcade: Space Shooter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commitfall: Space Shooter");
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/opengraph-image/);
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/$/);
@@ -52,7 +52,7 @@ test("robots, sitemap and manifest are served", async ({ request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
   expect(sitemap).toContain("/demo</loc>");
   const manifest = await (await request.get("/manifest.webmanifest")).json();
-  expect(manifest.name).toBe("GitArcade: Space Shooter");
+  expect(manifest.name).toBe("Commitfall: Space Shooter");
 });
 
 test("an invalid pilot name is a not-found page that crawlers skip", async ({ page }) => {

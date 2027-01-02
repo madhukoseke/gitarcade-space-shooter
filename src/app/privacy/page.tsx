@@ -4,8 +4,8 @@ import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
   path: "/privacy",
-  title: "Privacy · GitArcade: Space Shooter",
-  description: "What GitArcade stores and fetches: no accounts, no cookies, no analytics; leaderboard entries only when you submit one.",
+  title: "Privacy · Commitfall: Space Shooter",
+  description: "What Commitfall stores and fetches: no accounts, no cookies, no analytics; leaderboard entries only when you submit one.",
 });
 
 /** Plain-language privacy note. Update it whenever analytics, accounts or new data sources are added. */
@@ -89,7 +89,7 @@ export default function PrivacyPage() {
       </section>
 
       <p className="text-xs text-muted">
-        GitArcade is a fan project and is not affiliated with GitHub. The source is open on{" "}
+        Commitfall is a fan project and is not affiliated with GitHub. The source is open on{" "}
         <a
           className="underline underline-offset-2 hover:text-text"
           href="https://github.com/madhukoseke/gitarcade-space-shooter"

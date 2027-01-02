@@ -22,7 +22,7 @@ const FRAGMENTS = [
 const WORDS = ["ASS", "FAG", "RAPE", "RAPIST", "COCK", "DICK", "TWAT", "PORN", "SEX", "KKK", "SPIC", "CUM", "TIT", "TITS", "HOE"];
 
 /** Names that would look official. */
-const RESERVED = ["ADMIN", "ADMINISTRATOR", "MOD", "MODERATOR", "STAFF", "OFFICIAL", "SYSTEM", "ROOT", "GITARCADE", "GITHUB"];
+const RESERVED = ["ADMIN", "ADMINISTRATOR", "MOD", "MODERATOR", "STAFF", "OFFICIAL", "SYSTEM", "ROOT", "COMMITFALL", "GITHUB"];
 
 const LOOKALIKES: Record<string, string> = { "0": "O", "1": "I", "3": "E", "4": "A", "5": "S", "7": "T", "8": "B" };
 

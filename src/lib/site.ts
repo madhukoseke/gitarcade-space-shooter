@@ -1,4 +1,4 @@
-export const SITE_NAME = "GitArcade: Space Shooter";
+export const SITE_NAME = "Commitfall: Space Shooter";
 export const SITE_TAGLINE = "Your contributions. Your battlefield.";
 export const SITE_DESCRIPTION =
   "Your contributions. Your battlefield. Turn a GitHub contribution calendar into a playable 3D arcade shooter.";

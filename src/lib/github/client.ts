@@ -40,7 +40,7 @@ export const GITHUB_GRAPHQL_URL = "https://api.github.com/graphql";
  * fields the game shows. Uses the official GraphQL API; no HTML scraping.
  */
 export const CONTRIBUTIONS_QUERY = /* GraphQL */ `
-  query GitArcadeContributions($username: String!) {
+  query CommitfallContributions($username: String!) {
     user(login: $username) {
       login
       name

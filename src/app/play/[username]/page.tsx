@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ username:
   const name = normalized.username;
   return pageMetadata({
     path: `/play/${encodeURIComponent(name)}`,
-    title: `@${name} · GitArcade: Space Shooter`,
+    title: `@${name} · Commitfall: Space Shooter`,
     description: `Fly through @${name}'s GitHub contribution calendar as a 3D arcade shooter.`,
   });
 }

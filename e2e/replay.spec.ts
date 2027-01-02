@@ -16,7 +16,7 @@ type Handle = { engine: { recorder: { finish(engine: unknown): Replay }; stats: 
 
 async function snapshot(page: Page): Promise<{ replay: Replay; score: number; kills: number }> {
   return page.evaluate(() => {
-    const h = (window as unknown as { __GITARCADE__: Handle }).__GITARCADE__;
+    const h = (window as unknown as { __COMMITFALL__: Handle }).__COMMITFALL__;
     return { replay: h.engine.recorder.finish(h.engine), score: h.engine.stats.score, kills: h.engine.stats.kills };
   });
 }

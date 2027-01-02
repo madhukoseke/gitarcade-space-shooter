@@ -1,4 +1,4 @@
-# GitArcade: Space Shooter
+# Commitfall: Space Shooter
 
 **Your contributions. Your battlefield.**
 
@@ -114,5 +114,5 @@ This is a fan project and is not affiliated with GitHub.
 
 ## License
 
-GitArcade is licensed under the [MIT License](LICENSE). Third-party attributions
+Commitfall is licensed under the [MIT License](LICENSE). Third-party attributions
 and license details are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

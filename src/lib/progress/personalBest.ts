@@ -21,7 +21,7 @@ export interface KeyValueStore {
   setItem(key: string, value: string): void;
 }
 
-export const BEST_KEY = "gitarcade-best-v1";
+export const BEST_KEY = "commitfall-best-v1";
 const MAX_ENTRIES = 200;
 
 function defaultStore(): KeyValueStore | null {

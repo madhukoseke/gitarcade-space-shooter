@@ -94,7 +94,7 @@ export default async function Image({ params }: { params: Promise<{ username: st
       >
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", fontSize: 30, fontWeight: 700, color: "#39d353", letterSpacing: 4 }}>
-            GITARCADE: SPACE SHOOTER
+            COMMITFALL: SPACE SHOOTER
           </div>
           <div style={{ display: "flex", fontSize: 64, fontWeight: 900, marginTop: 12 }}>
             {login ? `@${login}` : "Your contributions."}

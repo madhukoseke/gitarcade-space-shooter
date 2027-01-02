@@ -77,14 +77,14 @@ test("the virtual joystick moves the ship", async ({ browser }) => {
   await expect(page.getByTestId("game-root")).toHaveAttribute("data-phase", "PLAYING", { timeout: 15_000 });
   const stick = page.getByRole("application", { name: /Virtual joystick/ });
   const box = (await stick.boundingBox())!;
-  const x0 = await page.evaluate(() => (window as unknown as { __GITARCADE__: { engine: { player: { x: number } } } }).__GITARCADE__.engine.player.x);
+  const x0 = await page.evaluate(() => (window as unknown as { __COMMITFALL__: { engine: { player: { x: number } } } }).__COMMITFALL__.engine.player.x);
   // Drag right with a pointer: the knob follows and the ship moves.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2, { steps: 4 });
   await expect(stick.locator("div")).toHaveAttribute("style", /translate\(calc\(-50% \+ [1-9]/);
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __GITARCADE__: { engine: { player: { x: number } } } }).__GITARCADE__.engine.player.x))
+    .poll(() => page.evaluate(() => (window as unknown as { __COMMITFALL__: { engine: { player: { x: number } } } }).__COMMITFALL__.engine.player.x))
     .toBeGreaterThan(x0 + 0.5);
   await page.mouse.up();
   await expect(stick.locator("div")).toHaveAttribute("style", /translate\(calc\(-50% \+ 0px\)/);

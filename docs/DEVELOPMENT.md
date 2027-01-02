@@ -50,7 +50,7 @@ Headers, tokens and IP addresses are never logged. The older `[github] NO_TOKEN`
 
 ## Debug handle
 
-In dev builds, and in production builds made with `NEXT_PUBLIC_E2E=1`, the game page exposes `window.__GITARCADE__ = { engine, store }`. The end-to-end tests use it to read state and to end a run (`engine.debugKillPlayer()`). It is absent from normal production builds.
+In dev builds, and in production builds made with `NEXT_PUBLIC_E2E=1`, the game page exposes `window.__COMMITFALL__ = { engine, store }`. The end-to-end tests use it to read state and to end a run (`engine.debugKillPlayer()`). It is absent from normal production builds.
 
 ## Deployment
 

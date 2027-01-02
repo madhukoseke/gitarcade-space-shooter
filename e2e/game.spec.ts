@@ -14,7 +14,7 @@ interface DebugState {
 
 async function state(page: Page): Promise<DebugState> {
   return page.evaluate(() => {
-    const handle = (window as unknown as { __GITARCADE__: { engine: any; store: any } }).__GITARCADE__; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const handle = (window as unknown as { __COMMITFALL__: { engine: any; store: any } }).__COMMITFALL__; // eslint-disable-line @typescript-eslint/no-explicit-any
     const e = handle.engine;
     return {
       phase: handle.store.getState().phase,
@@ -134,7 +134,7 @@ test("full session: generate, play, pause, restart, game over, share", async ({ 
   expect(restarted.sector).toBe(0);
 
   // 11. Reach game over (debug helper removes the remaining lives).
-  await page.evaluate(() => (window as unknown as { __GITARCADE__: { engine: { debugKillPlayer(): void } } }).__GITARCADE__.engine.debugKillPlayer());
+  await page.evaluate(() => (window as unknown as { __COMMITFALL__: { engine: { debugKillPlayer(): void } } }).__COMMITFALL__.engine.debugKillPlayer());
   await expect(page.getByRole("dialog", { name: "Game Over" })).toBeVisible();
   await expect(root(page)).toHaveAttribute("data-phase", "GAME_OVER");
 
@@ -146,7 +146,7 @@ test("full session: generate, play, pause, restart, game over, share", async ({ 
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("@octo-tester");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download image" }).click();
-  expect((await download).suggestedFilename()).toBe("gitarcade-octo-tester.png");
+  expect((await download).suggestedFilename()).toBe("commitfall-octo-tester.png");
 
   // Play again from the result screen, still without refetching.
   await page.getByRole("button", { name: "Play again" }).click();
@@ -179,7 +179,7 @@ test("result screen shows recap, personal best and a share link", async ({ page 
   await page.getByRole("button", { name: "Skip intro" }).click();
   await expect(root(page)).toHaveAttribute("data-phase", "PLAYING");
   const kill = () =>
-    page.evaluate(() => (window as unknown as { __GITARCADE__: { engine: { debugKillPlayer(): void } } }).__GITARCADE__.engine.debugKillPlayer());
+    page.evaluate(() => (window as unknown as { __COMMITFALL__: { engine: { debugKillPlayer(): void } } }).__COMMITFALL__.engine.debugKillPlayer());
 
   await kill();
   await expect(page.getByRole("dialog", { name: "Game Over" })).toBeVisible();
@@ -193,7 +193,7 @@ test("result screen shows recap, personal best and a share link", async ({ page 
 
   // Second run: score 0 again, so the best line shows the gap instead.
   await page.evaluate(() => {
-    const g = (window as unknown as { __GITARCADE__: { engine: { stats: { score: number } } } }).__GITARCADE__.engine;
+    const g = (window as unknown as { __COMMITFALL__: { engine: { stats: { score: number } } } }).__COMMITFALL__.engine;
     g.stats.score = 0;
   });
   await page.getByRole("button", { name: "Play again" }).click();
@@ -209,7 +209,7 @@ test("difficulty choice applies to the run", async ({ page }) => {
   await page.getByRole("button", { name: "Launch" }).click();
   await page.getByRole("button", { name: "Skip intro" }).click();
   await expect(root(page)).toHaveAttribute("data-phase", "PLAYING");
-  expect(await page.evaluate(() => (window as unknown as { __GITARCADE__: { engine: { mode: string } } }).__GITARCADE__.engine.mode)).toBe("hard");
+  expect(await page.evaluate(() => (window as unknown as { __COMMITFALL__: { engine: { mode: string } } }).__COMMITFALL__.engine.mode)).toBe("hard");
 });
 
 test("auto-fire on touch fires without holding FIRE", async ({ browser }) => {
@@ -222,7 +222,7 @@ test("auto-fire on touch fires without holding FIRE", async ({ browser }) => {
   await expect(page.getByRole("button", { name: /auto-fire is on/ })).toBeVisible();
   // Put the ship under an enemy; nothing is pressed.
   await page.evaluate(() => {
-    const e = (window as unknown as { __GITARCADE__: { engine: { enemies: { active: boolean; x: number }[]; player: { x: number } } } }).__GITARCADE__.engine;
+    const e = (window as unknown as { __COMMITFALL__: { engine: { enemies: { active: boolean; x: number }[]; player: { x: number } } } }).__COMMITFALL__.engine;
     e.player.x = e.enemies.find((x) => x.active)!.x;
   });
   await expect.poll(async () => (await state(page)).shotsFired).toBeGreaterThan(0);

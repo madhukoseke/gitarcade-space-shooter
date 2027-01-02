@@ -68,7 +68,7 @@ export const useSettingsStore = create<SettingsStore>()(
     // v2 adds difficulty and autoFire; older saved settings merge with the new defaults.
     // Saved values are checked field by field, so a hand-edited or corrupt entry can't break the game.
     {
-      name: "gitarcade-settings",
+      name: "commitfall-settings",
       version: 2,
       migrate: (state) => state as SettingsStore,
       merge: (persisted, current) => ({ ...current, ...sanitizeSettings(persisted) }),

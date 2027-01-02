@@ -70,7 +70,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (from === to) return true;
     if (!canTransition(from, to)) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn(`[gitarcade] blocked phase transition ${from} -> ${to}`);
+        console.warn(`[commitfall] blocked phase transition ${from} -> ${to}`);
       }
       return false;
     }
