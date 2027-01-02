@@ -9,7 +9,7 @@ import { reportClientError } from "@/lib/telemetry/reportError";
  */
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    console.error("[gitarcade] root error", error);
+    console.error("[commitfall] root error", error);
     reportClientError("root", error);
   }, [error]);
 
@@ -40,10 +40,10 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           padding: 24,
         }}
       >
-        <title>Something went wrong · GitArcade</title>
+        <title>Something went wrong · Commitfall</title>
         <div role="alert">
           <p style={{ color: "#ffc94d", fontSize: 20, fontWeight: 700, margin: 0 }}>System malfunction</p>
-          <p style={{ marginTop: 12 }}>GitArcade hit an unexpected error.</p>
+          <p style={{ marginTop: 12 }}>Commitfall hit an unexpected error.</p>
           <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 24 }}>
             <button type="button" style={button} onClick={() => retry()}>
               Try again

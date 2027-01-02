@@ -37,7 +37,7 @@ A developer with 2,000 contributions does not face a harder game than one with 2
 
 ## Differences from gh-space-shooter
 
-| | gh-space-shooter | GitArcade |
+| | gh-space-shooter | Commitfall |
 | --- | --- | --- |
 | Output | GIF/WebP animation | Interactive WebGL game |
 | Language | Python, Pillow | TypeScript, Three.js |

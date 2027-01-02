@@ -7,7 +7,7 @@ import { reportClientError } from "@/lib/telemetry/reportError";
 /** Fallback for unexpected errors below the root layout. */
 export default function Error({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    console.error("[gitarcade] page error", error);
+    console.error("[commitfall] page error", error);
     reportClientError("page", error);
   }, [error]);
 

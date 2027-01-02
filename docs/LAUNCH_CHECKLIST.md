@@ -119,15 +119,15 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 
 ### Branding and legal
 
-- [x] **Don't use "GitHub" in the product name.** *Done: the heading reads "GitArcade: Space Shooter", with "Built from your GitHub contribution graph." under it.* The landing heading reads "GitHub Space Shooter" (`src/components/landing/Hero.tsx:26-27`). GitHub's trademark policy doesn't allow "GitHub" in a product name. Use "GitArcade: Space Shooter" and use GitHub only descriptively ("built from your GitHub contribution graph"). The "not affiliated" footer is good; keep it.
-- [ ] **Decide on the name "GitArcade".** "Git" is a trademark of the Software Freedom Conservancy, whose policy limits "Git" in product names. Run a quick trademark and domain search and decide: keep it, ask the Conservancy, or rename before buying a domain. Renaming is much cheaper now than after launch.
+- [x] **Don't use "GitHub" in the product name.** *Done: the heading reads "Commitfall: Space Shooter", with "Built from your GitHub contribution graph." under it.* The landing heading reads "GitHub Space Shooter" (`src/components/landing/Hero.tsx:26-27`). GitHub's trademark policy doesn't allow "GitHub" in a product name. Use "Commitfall: Space Shooter" and use GitHub only descriptively ("built from your GitHub contribution graph"). The "not affiliated" footer is good; keep it.
+- [x] **Decide on the name.** *Done 2027-01-02: renamed from "GitArcade" to "Commitfall".* "Git" is a trademark of the Software Freedom Conservancy, whose policy covers names that blend in "Git", and gitarcade.com was already registered. A quick search found no game called Commitfall; that is not legal clearance. Still to do: register the domain and rename the GitHub repository (then update the links in `src/app/privacy/page.tsx` and below).
 - [x] **Privacy note.** *Done: `src/app/privacy/page.tsx`, linked from the landing footer.* Add a short `/privacy` page or footer note. It should say:
   - No accounts, no cookies, no analytics (update if analytics are added).
   - Settings and personal bests are stored only in this browser's localStorage.
   - Only public GitHub profile data is fetched, server-side, and cached for up to 1 hour.
   - The host (Vercel) keeps standard request logs, which include IP addresses.
 - [x] **Fix THIRD_PARTY_NOTICES.md.** *Done.* Remove Drei (line 38; no longer a dependency). Add the Orbitron and Geist Mono fonts (SIL OFL 1.1) and postprocessing (MIT).
-- [ ] **LICENSE holder.** Optionally replace "GitArcade contributors" with your legal name.
+- [ ] **LICENSE holder.** Optionally replace "Commitfall contributors" with your legal name.
 
 ### Accessibility and mobile
 
@@ -150,7 +150,7 @@ Nonce-based CSP would make every page dynamic and break the static shells from C
 - [x] **Stop rendering when nothing moves.** *Done: the preview renders `"never"` off-screen and `"demand"` (one still frame) under reduced motion (checked: 0 draw calls while scrolled away); the game uses `"demand"` while paused or on the result screen.*
   - Landing preview: render only while visible; keep the observer attached and set `frameloop` to `"never"` when off-screen or under reduced motion (`src/components/landing/GamePreview.tsx:46,67`).
   - Game: use `frameloop="demand"` while paused or on the result screen.
-- [x] **Automatic quality step-down.** *Done: `src/components/game/perfTier.ts`, only for the "Auto" setting; the tier is stored in localStorage (`gitarcade-perf-tier`).* "Auto" picks quality once from device hints, so an integrated-GPU laptop gets bloom at 2× pixel ratio. Watch frame time: if it stays above about 20 ms for 2 s, lower the pixel ratio to 1, then turn bloom off. Remember the result.
+- [x] **Automatic quality step-down.** *Done: `src/components/game/perfTier.ts`, only for the "Auto" setting; the tier is stored in localStorage (`commitfall-perf-tier`).* "Auto" picks quality once from device hints, so an integrated-GPU laptop gets bloom at 2× pixel ratio. Watch frame time: if it stays above about 20 ms for 2 s, lower the pixel ratio to 1, then turn bloom off. Remember the result.
 - [x] **Antialias with bloom.** *Done: `antialias` is off when bloom is on (the composer keeps `multisampling={0}`); the landing preview uses `powerPreference: "default"`. If high quality looks jagged on 1× screens, try `multisampling={4}`.* Antialias is on with bloom, but `EffectComposer multisampling={0}` throws the MSAA away (`src/components/game/GameScene.tsx:68`, `src/components/game/GameCanvas.tsx:41`). Set `antialias: false` when bloom is on, or give the composer `multisampling={4}`. Also use `powerPreference: "default"` for the landing preview.
 - [x] **Smaller first load on /play.** It loads 343 KB gzipped up front; the landing page loads 226 KB. *Now 220 KB on `/play` (no three.js before the canvas) and about 148 KB on `/`, measured as gzipped JS on `next start`. `GameCanvas` now starts downloading on mount, in parallel with the GitHub fetch.*
   - *Done.* `src/components/game/TagLayer.ts:2` imports three's `Vector3`, which pulls the three core into the first load. Move `shortDate` into a plain util and keep `three` out of the HUD path.

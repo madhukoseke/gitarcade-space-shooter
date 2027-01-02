@@ -11,7 +11,7 @@ interface Props {
 
 function Failed({ onFail, error }: Props & { error: unknown }) {
   useEffect(() => {
-    console.error("[gitarcade] 3D view failed", error);
+    console.error("[commitfall] 3D view failed", error);
     reportClientError("canvas", error);
     onFail(error);
   }, [error, onFail]);

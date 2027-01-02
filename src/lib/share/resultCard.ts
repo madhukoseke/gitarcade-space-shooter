@@ -31,7 +31,7 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export function resultText({ username, simulated, result, url }: ShareInfo): string {
   const lines = [
-    `GitArcade: Space Shooter — @${username}${simulated ? " (simulated demo data)" : ""}`,
+    `Commitfall: Space Shooter — @${username}${simulated ? " (simulated demo data)" : ""}`,
     result.victory ? "Merge Conflict resolved. Victory!" : "Game over.",
     `Score ${formatScore(result.score)} · Sector ${pad2(result.sectorReached)}/${pad2(result.sectorCount)} · ` +
       `${result.kills} enemies · ${formatTime(result.time)} survived · rating ${result.rating} · ${MODE_LABEL[result.difficulty]}`,
@@ -153,7 +153,7 @@ export function drawResultCard(canvas: HTMLCanvasElement, info: ShareInfo): void
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#39d353";
   ctx.font = "700 30px 'Arial Black', Arial, sans-serif";
-  ctx.fillText("GITARCADE: SPACE SHOOTER", 70, 96);
+  ctx.fillText("COMMITFALL: SPACE SHOOTER", 70, 96);
 
   ctx.fillStyle = result.victory ? "#39d353" : "#ff5d84";
   ctx.font = "900 62px 'Arial Black', Arial, sans-serif";

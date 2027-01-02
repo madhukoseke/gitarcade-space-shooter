@@ -5,8 +5,8 @@ import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
   path: "/demo",
-  title: "Demo · GitArcade: Space Shooter",
-  description: "Play GitArcade with simulated contribution data. No GitHub username needed.",
+  title: "Demo · Commitfall: Space Shooter",
+  description: "Play Commitfall with simulated contribution data. No GitHub username needed.",
 });
 
 /** Demo mode: same game, simulated calendar, clearly labelled as such. */

@@ -23,7 +23,7 @@ function SharePanel({ info }: { info: ShareInfo }) {
     if (canvasRef.current) drawResultCard(canvasRef.current, info);
   }, [info]);
 
-  const fileName = `gitarcade-${info.username}.png`;
+  const fileName = `commitfall-${info.username}.png`;
 
   const copyText = async () => {
     try {
@@ -60,9 +60,9 @@ function SharePanel({ info }: { info: ShareInfo }) {
       const blob = await cardToBlob(canvasRef.current);
       const file = blob ? new File([blob], fileName, { type: "image/png" }) : null;
       if (file && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ title: "GitArcade: Space Shooter", text, files: [file] });
+        await navigator.share({ title: "Commitfall: Space Shooter", text, files: [file] });
       } else {
-        await navigator.share({ title: "GitArcade: Space Shooter", text });
+        await navigator.share({ title: "Commitfall: Space Shooter", text });
       }
       setStatus("Shared.");
     } catch (error) {

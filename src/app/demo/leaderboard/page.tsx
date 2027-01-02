@@ -5,8 +5,8 @@ import { pageMetadata } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
   path: "/demo/leaderboard",
-  title: "Demo leaderboard · GitArcade: Space Shooter",
-  description: "Top verified scores on the GitArcade demo battlefield.",
+  title: "Demo leaderboard · Commitfall: Space Shooter",
+  description: "Top verified scores on the Commitfall demo battlefield.",
 });
 
 export default function DemoLeaderboardPage() {

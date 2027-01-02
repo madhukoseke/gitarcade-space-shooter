@@ -98,4 +98,4 @@ The single busiest day of the calendar (earliest date on a tie) becomes a crowne
 
 ## Personal best and recap
 
-Each finished run is compared with the best for that profile and difficulty, stored in `localStorage` (`gitarcade-best-v1`). The result screen shows the calendar with destroyed days filled and surviving days outlined, how many active days were cleared, and the busiest day destroyed.
+Each finished run is compared with the best for that profile and difficulty, stored in `localStorage` (`commitfall-best-v1`). The result screen shows the calendar with destroyed days filled and surviving days outlined, how many active days were cleared, and the busiest day destroyed.

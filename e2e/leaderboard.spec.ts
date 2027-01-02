@@ -19,7 +19,7 @@ async function playDemoToGameOver(page: Page) {
   await expect(page.getByTestId("game-root")).toHaveAttribute("data-phase", "PLAYING");
   await page.waitForTimeout(500);
   // Ends the run outside the recorded input, so the server can't reproduce it.
-  await page.evaluate(() => (window as unknown as { __GITARCADE__: Handle }).__GITARCADE__.engine.debugKillPlayer());
+  await page.evaluate(() => (window as unknown as { __COMMITFALL__: Handle }).__COMMITFALL__.engine.debugKillPlayer());
   await expect(page.getByRole("dialog", { name: "Game Over" })).toBeVisible();
 }
 
@@ -47,7 +47,7 @@ test("a run the server can't reproduce is not ranked", async ({ page }) => {
 test("a verified run is ranked and highlighted", async ({ page }) => {
   await playDemoToGameOver(page);
   const replay = botReplay();
-  await page.evaluate((r) => (window as unknown as { __GITARCADE__: Handle }).__GITARCADE__.store.setState({ replay: r }), replay);
+  await page.evaluate((r) => (window as unknown as { __COMMITFALL__: Handle }).__COMMITFALL__.store.setState({ replay: r }), replay);
 
   const board = page.getByTestId("leaderboard");
   await board.getByLabel("Callsign").fill("e2e ace");
@@ -62,7 +62,7 @@ test("a verified run is ranked and highlighted", async ({ page }) => {
   expect((await response.json()).entries.some((e: { callsign: string }) => e.callsign === "E2E_ACE")).toBe(true);
   await page.getByRole("button", { name: "Play again" }).click();
   await expect(page.getByTestId("game-root")).toHaveAttribute("data-phase", "PLAYING");
-  await page.evaluate(() => (window as unknown as { __GITARCADE__: Handle }).__GITARCADE__.engine.debugKillPlayer());
+  await page.evaluate(() => (window as unknown as { __COMMITFALL__: Handle }).__COMMITFALL__.engine.debugKillPlayer());
   await expect(page.getByTestId("leaderboard").getByLabel("Callsign")).toHaveValue("E2E_ACE");
 });
 
@@ -72,6 +72,6 @@ test("live data without a server signature can't be ranked", async ({ page }) =>
   await page.getByRole("button", { name: "Launch" }).click();
   await page.getByRole("button", { name: "Skip intro" }).click();
   await expect(page.getByTestId("game-root")).toHaveAttribute("data-phase", "PLAYING");
-  await page.evaluate(() => (window as unknown as { __GITARCADE__: Handle }).__GITARCADE__.engine.debugKillPlayer());
+  await page.evaluate(() => (window as unknown as { __COMMITFALL__: Handle }).__COMMITFALL__.engine.debugKillPlayer());
   await expect(page.getByTestId("leaderboard-off")).toBeVisible();
 });

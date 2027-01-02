@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "GitArcade: Space Shooter. A GitHub-style contribution calendar turned into an enemy fleet.";
+export const alt = "Commitfall: Space Shooter. A GitHub-style contribution calendar turned into an enemy fleet.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -34,7 +34,7 @@ export default function Image() {
         }}
       >
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", fontSize: 30, fontWeight: 700, color: "#39d353", letterSpacing: 4 }}>GITARCADE</div>
+          <div style={{ display: "flex", fontSize: 30, fontWeight: 700, color: "#39d353", letterSpacing: 4 }}>COMMITFALL</div>
           <div style={{ display: "flex", fontSize: 76, fontWeight: 900, marginTop: 8 }}>Space Shooter</div>
           <div style={{ display: "flex", fontSize: 30, color: "#56e0ff", marginTop: 10 }}>Your contributions. Your battlefield.</div>
         </div>

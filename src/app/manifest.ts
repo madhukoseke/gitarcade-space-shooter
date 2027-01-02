@@ -4,7 +4,7 @@ import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: SITE_NAME,
-    short_name: "GitArcade",
+    short_name: "Commitfall",
     description: SITE_DESCRIPTION,
     start_url: "/",
     display: "standalone",

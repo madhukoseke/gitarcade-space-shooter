@@ -17,7 +17,7 @@ test("the demo board lists verified runs per difficulty", async ({ page, request
     const res = await request.post("/api/leaderboard", { data: { username: "demo-pilot", demo: true, callsign, replay: botReplay(mode) } });
     expect(res.status()).toBe(200);
   }
-  await page.addInitScript(() => window.localStorage.setItem("gitarcade-callsign", "BOARD-HARD"));
+  await page.addInitScript(() => window.localStorage.setItem("commitfall-callsign", "BOARD-HARD"));
   await page.goto("/demo/leaderboard");
   await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
   await expect(page.getByText("SIMULATED DATA")).toBeVisible();

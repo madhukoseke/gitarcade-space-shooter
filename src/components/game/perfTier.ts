@@ -12,7 +12,7 @@ export const WARMUP_S = 1.5;
 /** A frame this long is a tab switch or a debugger pause, not slow rendering. */
 const OUTLIER_S = 0.25;
 
-const KEY = "gitarcade-perf-tier";
+const KEY = "commitfall-perf-tier";
 
 export function loadPerfTier(): PerfTier {
   try {

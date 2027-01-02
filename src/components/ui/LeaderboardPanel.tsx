@@ -11,7 +11,7 @@ import { canRank, fetchBoard, LeaderboardRequestError, leaderboardPath, submitSc
 import type { RankedEntry, SubmitResponse } from "@/lib/leaderboard/types";
 import { formatScore } from "@/lib/share/resultCard";
 
-const CALLSIGN_KEY = "gitarcade-callsign";
+const CALLSIGN_KEY = "commitfall-callsign";
 
 function loadCallsign(): string {
   try {

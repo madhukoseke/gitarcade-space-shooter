@@ -4,7 +4,7 @@ const PORT = Number(process.env.E2E_PORT ?? 3311);
 
 /**
  * End-to-end tests run against a production build made with NEXT_PUBLIC_E2E=1,
- * which exposes a read-only debug handle (window.__GITARCADE__). WebGL runs on
+ * which exposes a read-only debug handle (window.__COMMITFALL__). WebGL runs on
  * SwiftShader (software) so the suite works on machines without a GPU.
  */
 export default defineConfig({

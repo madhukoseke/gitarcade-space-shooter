@@ -18,14 +18,14 @@ export function Hero() {
       />
 
       <header className="relative z-10 flex items-center justify-between px-6 py-5 sm:px-10">
-        <p className="display text-sm font-black text-neon">GitArcade</p>
+        <p className="display text-sm font-black text-neon">Commitfall</p>
         <HowToPlay />
       </header>
 
       <main className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center gap-8 px-6 pb-10 text-center">
         <div>
           <h1 className="display text-3xl font-black leading-tight text-text sm:text-5xl">
-            GitArcade: <span className="text-neon">Space Shooter</span>
+            Commitfall: <span className="text-neon">Space Shooter</span>
           </h1>
           <p className="display mt-4 text-xs font-bold text-cyan sm:text-sm">Your contributions. Your battlefield.</p>
           <p className="mt-3 text-xs text-muted">Built from your GitHub contribution graph.</p>

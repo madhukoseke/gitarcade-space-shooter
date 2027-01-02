@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Page not found · GitArcade: Space Shooter",
+  title: "Page not found · Commitfall: Space Shooter",
 };
 
 export default function NotFound() {

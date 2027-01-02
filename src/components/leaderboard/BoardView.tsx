@@ -10,7 +10,7 @@ import { formatScore, formatTime } from "@/lib/share/resultCard";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 const MODES: readonly DifficultyMode[] = ["relaxed", "normal", "hard"];
-const CALLSIGN_KEY = "gitarcade-callsign";
+const CALLSIGN_KEY = "commitfall-callsign";
 
 /** Result for one difficulty; anything for another difficulty means that one is still loading. */
 type Loaded = { mode: DifficultyMode } & ({ status: "ready"; entries: RankedEntry[] } | { status: "error"; message: string });
